@@ -14,21 +14,26 @@ TOC, footnotes, comments, track changes, equations, shapes, charts). Its native 
 (it also reads/writes .doc, .odt, .rtf, .md, .tex, .html, .txt and exports .pdf/.png). You drive it
 through the `wordcraft` MCP server; this skill says what to build, in what order, and how to verify it.
 
+Written against WordCraft 0.19.1 (release `storytold/wordcraft` v0.19.1 and the installed
+`wordcraft-cli 0.19.1 mcp`, `tools/list` plus real calls in a throwaway session). Where a point is only
+documented in a tool schema or the release notes and was not run, it says so; on another build
+re-check `tools/list` and `list_commands`.
+
 ## 0. Tools and ground rules
 
 MCP tools (deferred: load schemas first with ToolSearch, e.g. `+wordcraft`, max_results 30):
-`new_document`, `open_document`, `save_document`, `type_text`, `select_text`, `execute`, `batch`,
-`list_commands`, `inspect_document`, `get_text`, `render_page`, `parity`, plus desktop-only
-`screenshot`, `click`, `key`, `ui_inspect` (they need the app attached; the default MCP session is
-headless and has no window).
+`new_document`, `open_document`, `save_document`, `list_documents`, `type_text`, `select_text`,
+`insert_table`, `execute`, `batch`, `list_commands`, `inspect_document`, `get_text`, `render_page`,
+`parity`, plus desktop-only `screenshot`, `click`, `key`, `ui_inspect` (they need the app attached
+through `wordcraft-cli mcp --connect HOST:PORT`; the default MCP session is headless and has no window).
 
 - **Everything is a command** (`execute {command, params}`, or `batch {commands:[{command,params}], keepGoing?}`;
   batch stops at the first error). Command ids are dotted: `text.insert`, `para.style`,
   `format.bold`, `insert.table`... **`type_text` is an MCP tool, not a command id**: inside `batch`
   use `text.insert`.
-- **Discover, do not guess.** `list_commands {query}` returns the full catalog (643 commands,
-  ~160k chars unfiltered: always pass a narrow `query` such as `"table."`, `"para.spacing"`,
-  `"insert.chart"`). Trust its param docs over memory.
+- **Discover, do not guess.** `list_commands {query}` returns the full catalog (674 commands in 0.19.1,
+  ~176k chars unfiltered: always pass a narrow `query` such as `"table."`, `"para.spacing"`,
+  `"insert.chart"`). Trust its param docs over memory; since 0.19.1 they spell out required inputs.
 - **The caret is the cursor of everything.** Commands act on the selection/caret. Positions are
   `{story:"body", path:[block, (row, cell, block)...], off: offset}`. Every command returns the new
   selection; use it to know where you are.
@@ -41,6 +46,30 @@ headless and has no window).
   is 612x792, A4 595x842).
 - Style names can be given by name or id (`"Heading 1"` or `"Heading1"`).
 - Each `type_text` / command call is one undo step; `edit.undo` / `edit.redo` / `edit.undoTo {count}`.
+- **Several documents.** The headless session starts with one empty `Document1`. `new_document` opens
+  another beside it; `open_document` replaces that empty untouched one. Both make the new document active
+  and reply with its `id`. `list_documents` gives `id`, `title`, `path`, `dirty`, `active`. Pass `doc` to
+  `execute`, `batch`, `insert_table`, `type_text`, `select_text`, `get_text`, `inspect_document`,
+  `render_page` or `save_document` to work on one document while another stays active (exercised: typing
+  with `doc` into a background document marks only that one dirty). A wrong or closed id is an error
+  (`no open document has id N`). With more than one open, always pass `doc`.
+- **File roots.** A server started with `--automation-read-root DIR` / `--automation-write-root DIR`
+  (headless only, not with `--connect`) refuses other paths with `automation path rejected: outside the
+  write root ...` (exercised). That is a permission grant, not a bug: work inside those folders, or tell
+  the user which root to widen. Do not switch to `wordcraft-cli` or another interface just to reach the
+  refused path. `--author NAME` sets who tracked changes and comments are by (exercised: the name lands
+  in `w:author` of the saved .docx).
+- **Only the aggregated ArtCraft server?** If the `wordcraft` MCP tools above are not exposed directly
+  but `craft_list_apps`, `craft_find_tools`, `craft_describe_tool` and `craft_call_tool` are (Launcher
+  0.20.7, `craft-ai-mcp --stdio`), use them with `app:"wordcraft"` everywhere: `craft_find_tools
+  {app:"wordcraft", query:"table"}`, `craft_describe_tool {app:"wordcraft", tool:"insert_table"}`, then
+  `craft_call_tool {app:"wordcraft", tool:"execute", arguments:{command:"para.style", params:{style:"Title"}}}`.
+  Tool names and arguments are the ones listed above; describe a tool before first use. `timeoutSeconds`
+  is optional: only a call that outlives that deadline (default 600 s, max 3600) makes the gateway stop
+  the app's server, so unsaved headless work can be lost: save before long calls. If it answers "AI
+  agents are turned off for the Craft apps", ask the user to enable
+  Launcher › Settings › AI agents; never flip that switch yourself. Schemas read from the real
+  `tools/list`; the gated calls themselves were not run (switch off here).
 
 ## 1. Workflow
 
@@ -93,9 +122,14 @@ batch [
   paragraph; `para.listLevel {level}` or `para.demote`/`para.promote` for nesting;
   `para.restartNumbering`; custom/multilevel: `list.define`, `list.multilevelPreset
   {preset:"headings|article|outlineHeadings|chapter"}` (numbered headings).
-- **Tables**: `insert.table {rows, cols, style:"Table Grid"}` leaves the caret in cell (0,0). Fill
-  cells with `text.insert` and move with **`text.tab`** (a literal tab character typed with
-  `type_text` stays in the same cell!). `table.style`, `table.look {headerRow, bandedRows, ...}`,
+- **Tables**: for data use the `insert_table {values:[[...],...], header:true, style?}` tool: it inserts a
+  filled table at the caret in one call (all rows the same length, up to 1000 rows x 63 columns, cells
+  may be text, numbers or booleans; default style `GridTable1Light`; an unknown style is an error
+  `no table style ...`). `header:true` makes the first row a repeating header. For an empty grid or
+  other control use `insert.table {rows, cols, style:"Table Grid"}`. Both leave the caret in cell (0,0)
+  and a trailing empty paragraph follows the table. Fill an empty grid with `text.insert` and move with
+  **`text.tab`** (a literal tab character typed with `type_text` stays in the same cell!). Then
+  `table.style`, `table.look {headerRow, bandedRows, ...}`,
   `table.shading {color}` (affects the cell(s) at the caret/selection only: select
   the whole table first with `table.selectTable`), `table.borders`, `table.columnWidth {width}`,
   `table.autofit`, `table.cellAlign`, `table.repeatHeader`, `table.insertRowBelow`, `table.merge`.
@@ -116,7 +150,10 @@ batch [
 - **Review features**: `review.trackChanges {value:true}` before editing someone else's text;
   `review.newComment {text}` on the selection; `review.acceptAll`/`rejectAll`; `review.wordCount`.
   `get_text` returns the body text with tracked deletions omitted.
-- **Find/replace**: `edit.replaceAll {text, with, matchCase?}`; `edit.find`.
+- **Find/replace**: `edit.replaceAll {text, with, matchCase?}` replaces every match and answers
+  `{replaced: n}`. `edit.replace` is Word's Replace button: it replaces only a match that is already
+  selected, then selects the next one (the first call on a bare caret replaces nothing) and answers
+  `{replaced: 0|1, remaining, selected}`; loop on it or use `replaceAll`. `edit.find`.
 
 ## 3. Layout and typography know-how
 
@@ -141,7 +178,16 @@ spaceAfter, lineSpacing, align}}`), so every paragraph stays consistent; use `de
   `design.themeFonts`/`design.themeColors`, and let spacing and hierarchy carry the character.
 - **Page**: margins 54-72 pt (`layout.margins`), A4 or Letter (`layout.size`), orientation
   `layout.orientation`; columns `layout.columns {count}`; page breaks `text.pageBreak`; sections
-  `layout.break {kind:"nextPage"}` for different orientation or numbering.
+  `layout.break {kind:"nextPage"}` for different orientation or numbering. A new document takes the
+  paper of the system region (A4, or Letter in Letter regions; a blank document here came out Letter),
+  so always set `layout.size` to what the brief needs.
+- **Fit to one page**: for a letter, resume or one-pager that spills a few lines onto page 2, run
+  `layout.fitOnePage` (0.19.1 release notes; params `maxDeltaPt`, `stepPt`, `adjustSpacing`) instead of
+  shrinking fonts by hand. Exercised: it brought a 2-page draft down to 1 when the overflow was small. It
+  errors (`The document already fits on one page.`, `no permitted typography adjustment could remove a
+  page`, `content on the final page exceeds limits for aesthetic page reduction`) when it cannot: then
+  cut text or change margins. It adjusts type and spacing, so `inspect_document` and render the page
+  after it.
 - **Letters**: sender block, date, recipient block, subject line, salutation, body, closing,
   signature; no heading styles; `para.spacing` to separate blocks; `NoSpacing` style for address blocks.
 - **Reports**: cover (`insert.coverPage {title, subtitle, author}`), TOC, numbered headings,
@@ -152,12 +198,20 @@ spaceAfter, lineSpacing, align}}`), so every paragraph stays consistent; use `de
 - **Accessibility/quality**: real heading structure, alt text on images and tables
   (`table.altText`), colour contrast >= 4.5:1, descriptive link text, `file.accessibility`
   and `review.issues` (spelling/grammar) before delivering.
+- **Language**: a new document is proofed as English, so `review.issues` flags every word of an Italian
+  (or other) text as a spelling mistake. After typing the content set it for the whole document:
+  `review.language {lang:"it-IT", scope:"document"}` (every run, header, footer, note, text box and
+  table; one undo step; the glossary is skipped). Exercised: before it, `review.issues` listed the
+  Italian words as English mistakes; after it, only the real typo (`lang:"it"`, Italian message and
+  suggestions). Without `scope:"document"` it applies to the selection only. A language that is not
+  built in can need a pack (`proof.packs`, `proof.installPack`; only with downloading on; not run).
 - Copy is design: real specific content in the user's language, no lorem ipsum, consistent
   terminology and date/number formats.
 
 ## 4. Existing documents
 
-`open_document {path}` (.docx .doc .odt .rtf .md .tex .html .txt .json; `password` if protected).
+`open_document {path}` (.docx .doc .odt .rtf .md .tex .html .txt .json, or any other text file as plain
+text; `password` if protected).
 `inspect_document` for structure (blocks with styles, runs, lists, tables, sections, headers,
 comments, pages), `get_text` for text. Edit in place with `select_text`/`edit.replaceAll` and
 keep the existing styles; turn on `review.trackChanges` when the user wants to see the edits. Do not
@@ -170,7 +224,9 @@ After each major step:
 1. `inspect_document`: check block order, `style` of each block (headings really are headings),
    table `cells` content, list structure, `pages` count, `sections[].props` (page size, margins,
    headers/footers). Look for empty paragraphs used as spacing, stray styles, text in the wrong
-   cell.
+   cell. Headers, footers and notes show up in `parts` with their text and fields; a field with
+   `perPage:true` (PAGE, NUMPAGES, STYLEREF) has a different value on every page, so its stored
+   `result` is not what each page shows: read it from `render_page`.
 2. `render_page {page, scale}` and **look at it** (scale 1 = 612x792 px; use 1.5-2 for detail):
    alignment, rhythm, clipped tables, orphan headings at page bottom, wrong fonts, contrast. Render
    every page of the final document (the `pages` count is in `inspect_document` and in the render result).
@@ -182,14 +238,26 @@ After each major step:
 
 - `save_document {path}`: format from the extension: `.docx` (native, default choice), `.pdf`,
   `.odt`, `.rtf`, `.html`, `.md`, `.tex`, `.txt`, `.png` (page image). Omit `path` to save in place
-  (only if opened from a file). Also `file.saveAs`, `file.exportPdf {path}`, `file.exportPng {path,
-  page, scale}`, `file.save {password}` for encryption.
+  (only if opened from a file; on a never-saved document it answers `{saved:false}` without an error,
+  so check the reply). Also `file.saveAs`, `file.exportPdf {path, strict?, markup?}`,
+  `file.exportPng {path, page, scale}`, `file.save {password}` for encryption. `strict:true`
+  (PDF/PNG) writes nothing and fails if a character cannot be drawn or a picture is missing: use it
+  for the final deliverable. `markup:true` prints comments in balloons beside each page and tracked
+  changes marked up.
 - Save into the project directory or the path the user named, descriptive file name
   (`offer-letter.docx`). Report the full absolute path.
 - Set `file.properties {title, author}` for deliverables.
 - Save to a temp dir for experiments; never leave test files around.
 - Do the PDF export only after the user accepted the document (or when they asked for the PDF
   together with the document: still show the .docx first).
+- Standalone `wordcraft-cli` (0.19.1 `--help`) is for work the user asked for or authorized outside the
+  MCP session, in a scratch directory (never as a way around an MCP path refusal, see section 0): `convert in.docx out.pdf
+  [--strict] [--markup] [--update-fields]`, `render in.docx out.png [--page N] [--scale S] [--strict]`,
+  `info|text|inspect <file>`, and `run [--file F | --template T] [--script FILE|-]
+  [--cmd 'id={json}'...] [--save OUT] [--author NAME]`. Exercised: `render --strict`,
+  `convert --strict --markup`, `run --template blank --cmd ... --author NAME --save out.docx`. A
+  `--script` JSON file is `{"template":"letter","commands":[{"command":"text.insert","params":{"text":"..."}}],"save":["a.docx","a.pdf"]}`
+  and saves several formats in one run (documented in `--help`, not run).
 
 ## 7. Top gotchas
 
@@ -207,7 +275,9 @@ After each major step:
 - Header/footer editing moves the caret into that story: `insert.closeHeader` afterwards.
 - The TOC and fields do not auto-update: `references.updateToc`, `references.updateFields`.
 - Missing fonts fall back silently in the render: verify the rendered look, not only the font name.
-- `save_document` with no path saves in place: only valid for documents opened from a file.
+- `save_document` with no path saves in place: only valid for documents opened from a file (a new
+  document answers `{saved:false}`).
+- Several documents open: pass `doc` (see `list_documents`), or a command lands in the active one.
 - Do not claim the document "looks right" without a `render_page` of every page.
 
 ## 8. Show and approve (mandatory final phase)

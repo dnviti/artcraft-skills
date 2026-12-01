@@ -19,12 +19,30 @@ plan a drawing, build it in the right order, verify it, and hand it over.
 - Traps and fixes: `references/gotchas.md`
 - 3D solid parts go to `solidcraft-cad`; this skill is for 2D drafting (plans, sections, details, sheets).
 
+Written against **CadCraft 0.21.0** (locally installed RPM `cadcraft-0.21.0-1`, site
+<https://getartcraft.com/apps/cadcraft>; release notes
+<https://github.com/storytold/cadcraft/releases/tag/v0.21.0>, the latest stable release on that
+repository). Tool schemas, command parameters and replies below were read from that build's
+`cadcraft-cli mcp` (`tools/list`, `list_commands`, `--help`) and exercised in disposable sessions
+writing to a scratch folder; statements taken only from the release notes are marked "release notes".
+Re-check after an upgrade (`cadcraft-cli --version`; the MCP `initialize` reports `serverInfo.version`).
+
 ## 0. The tools
 
-MCP tools (deferred: load schemas with ToolSearch, `select:mcp__cadcraft__execute,...` or `+cadcraft`):
-`command_line`, `script`, `execute`, `list_commands`, `inspect_drawing`, `query_entities`,
-`render`, `find_text`, `new_drawing`, `open`, `save`, `cancel`. Resources: `cadcraft://drawing`,
-`cadcraft://commands`.
+MCP tools (deferred: load schemas with ToolSearch, `select:mcp__cadcraft__execute,...` or `+cadcraft`).
+`tools/list` has 12 tools and no hidden extended set (observed 0.21.0): `command_line`, `script`,
+`execute`, `list_commands`, `inspect_drawing`, `query_entities`, `render`, `find_text`,
+`new_drawing`, `open`, `save`, `cancel`. Resources: `cadcraft://drawing`, `cadcraft://commands`.
+
+If no `mcp__cadcraft__*` tools are exposed but the aggregated ArtCraft server (`craft-ai-mcp`) is, use
+its tools with `app` set to the id `craft_list_apps` gives for CadCraft: `craft_find_tools {app,
+query}` (always scope to the app), `craft_describe_tool {app, tool}`, `craft_call_tool {app, tool,
+arguments}`, and expect the app's own tool names and arguments (`execute`, `render`, ...). If
+`craft_list_apps` says AI agents are off, ask the user to enable ArtCraft Launcher > Settings > AI
+agents > Let AI agents use Craft apps; never change it yourself. `craft_call_tool` also takes an
+optional `timeoutSeconds` deadline (default 600 s, at most 3600): a call that runs past it stops that app's server and
+loses unsaved headless work, so save first and leave it out unless a long job needs more time. Not
+exercised here: the app listing was unavailable with AI agents off.
 
 - **`execute {command, params}`** runs any command with JSON params and no prompts: the reliable
   way to build geometry. It returns `{handle}` for what it created (keep handles, they are hex
@@ -34,8 +52,8 @@ MCP tools (deferred: load schemas with ToolSearch, `select:mcp__cadcraft__execut
   leaves a running prompt behind when a line is incomplete: send `cancel` to reset. `script {text}`
   runs a multi-line `.scr`-style text.
 - **`list_commands {filter}`**: always pass a narrow filter (`"dim"`, `"layer"`, `"plot"`, `"hatch"`).
-  The catalogue has ~440 commands (150 KB). The `params` text is the truth for the installed build.
-  Notation: `?` optional, `|` alternatives, `→` result.
+  The catalogue has 483 commands (about 165 KB unfiltered, observed 0.21.0). The `params` text is the
+  truth for the installed build. Notation: `?` optional, `|` alternatives, `→` result.
 - **Coordinates**: drawing units, **y up**, x right. Points are `[x,y]`, angles in degrees (CCW +).
   Units are whatever you decide (mm, m, inch): see section 2.
 - **Atomicity**: there is no batch tool. Each call is one command and one undo step; a failing
@@ -45,11 +63,24 @@ MCP tools (deferred: load schemas with ToolSearch, `select:mcp__cadcraft__execut
 
 ## 1. File access
 
-`cadcraft-cli mcp` has **no automation-root flags**: `open`, `save`, `plot`, `render {path}` work
-on any absolute path the user can access (verified under `/home` and `/tmp`). Always use absolute
-paths. Optional: `mcp --connect HOST:PORT` bridges to a running app started with
-`cadcraft --control PORT` (then the user watches the live drawing); `--lazy` waits for the app.
-Settings (plotters, autosave) live in `CADCRAFT_CONFIG_DIR`; leave it alone.
+`cadcraft-cli mcp` takes `--automation-read-root DIR` and `--automation-write-root DIR` (headless
+only; added by the 0.21.0 release notes' "confine agent file access with the automation roots").
+Observed with `--automation-write-root S`: `save`, `plot`, `render {path}` inside `S` work, a path
+outside fails with `automation path rejected: outside the write root S: <path>`, and `open` outside
+the read root (or the write root) fails with `... outside the read root (or the write root)`. With
+no flags nothing is confined (observed: `save` to `/tmp` and `open` of a file elsewhere worked).
+Always use absolute paths.
+
+A rejected path is a permission decision from the user's configuration, not an obstacle: do not
+route around it (no shell copy of your own, no other interface to write where you were refused).
+Write inside the allowed write root, tell the user the absolute path, and ask them to widen the
+roots or to authorise an explicit copy. Standalone `cadcraft-cli` work (below) is separate: use it
+for conversions or scratch drawings the user asked for, in a scratch directory.
+
+Optional: `mcp --connect HOST:PORT` bridges to a running app started with `cadcraft --control PORT`
+(or `CADCRAFT_CONTROL_PORT`; then the user watches the live drawing); `--lazy` waits for the app,
+`--launch` also opens it with that control port (macOS, per `--help`). Settings (plotters,
+autosave) live in `CADCRAFT_CONFIG_DIR`; leave it alone.
 
 Bash route (no MCP needed), each `run` is a full pipeline:
 
@@ -84,7 +115,9 @@ two dimensions and a render, not a full title-blocked sheet.
 ## 3. Drafting know-how
 
 - **Units**: pick one and keep it. Architecture: mm (or m with insunits 6); mechanical: mm.
-  `new_drawing` is **imperial by default**: pass `{metric:true}` for mm/cm/m work, then
+  `new_drawing` is **imperial by default** (current dimstyle `Standard`: text/arrows 0.18, 4
+  decimals): pass `{metric:true}` for mm/cm/m work (current dimstyle `ISO-25`: text/arrows 2.5, 2
+  decimals, still far too small for a 6000-unit plan), then
   `units {lunits:2, luprec:0, insunits:4}` (4 = mm, 6 = m, 1 = inches).
 - **Layers first** (`layer.new {name, color, linetype?, lineweight? (mm), current?}`), named by
   meaning: `WALLS`, `DOORS`, `FURN`, `DIM`, `TEXT`, `HATCH`, `CENTER`, `HIDDEN`, `TITLE`, `DEFPOINTS` is
@@ -98,11 +131,14 @@ two dimensions and a render, not a full title-blocked sheet.
   `chamfer` to clean joints; `mirror`, `array*`, `copy {count}` for repetition; `block` + `insert`
   for repeated symbols (doors, chairs, bolts). Use exact numbers, not eyeballed points; use
   `osnap`-free coordinates computed from the dimensions.
-- **Dimension styles scale with the drawing**: the default style is sized for inches (text 0.18,
-  arrows 0.18), so in a millimetre drawing 6000 units wide the dimension text is **invisible**.
-  Create a style for the target scale: paper size of text/arrows times the scale factor, e.g. for
-  1:50 with 2.5 mm text:
-  `dimstyle {name:"ARCH-50", scale:50, textHeight:2.5, arrowSize:2.5, extOffset:1, extExtend:1.5, textGap:1, decimals:0, current:true}`.
+- **Dimension styles scale with the drawing**: neither default style is sized for a model drawn in
+  millimetres at building scale (imperial `Standard` text 0.18, metric `ISO-25` text 2.5), so on a
+  drawing 6000 units wide the dimension text is **invisible** or a speck. Create a style for the
+  target scale: paper size of text/arrows times the scale factor, e.g. for 1:50 with 2.5 mm text:
+  `dimstyle {name:"ARCH-50", scale:50, textHeight:2.5, arrowSize:2.5, extOffset:1, extExtend:1.5, textGap:1, decimals:0, current:true}`
+  (exercised on 0.21.0: the 6000 dimension is legible in the render). `dimstyle.saveas {name}`
+  turns an existing dimension's settings into a style, `dimstyle.overrides {fields}` sets what new
+  dimensions take.
   Annotation text (`text {at,text,height}` / `mtext {at,text,height,width}`) is in model units: for
   1:50 and 2.5 mm paper text, height = 125; titles 250.
 - **Dimensioning**: `dimlinear {p1,p2,at}` (`at` = where the dimension line sits, offset 500-700
@@ -114,32 +150,44 @@ two dimensions and a render, not a full title-blocked sheet.
 - **Text**: one text style, consistent heights, readable orientation; room names `mtext`, with area
   from `area {points|handle}`.
 - **Layouts and plotting**: model space holds the full-size drawing; a layout is the sheet.
-  `layout.new {name}` returns the viewport handle; `pagesetup {layout, paper:"A3", landscape:true}`;
-  `layout.set {name}` to switch; `viewport.set {handle, scale:"1:50", center:[x,y]}` to frame the
-  model; add a title block (table/lines/text on a TITLE layer in the layout) filled with this
+  `layout.new {name}` returns `{name, viewport}` (the viewport handle; `window:[[x1,y1],[x2,y2]]`
+  sets the model area it shows); `pagesetup {layout, paper:"A3", landscape:true, paperUnits:"mm"}`
+  (`paperUnits` mm or inches: one paper-space unit of the layout, release notes "paper units stack":
+  metric sheets in mm, model plots take the sheet's units); `layout.set {name}` to switch;
+  `viewport.set {handle, scale:"1:50", center:[x,y]}` to frame the model (a `handle` is required
+  unless a viewport is selected: observed error `no viewport given`); add a title block
+  (table/lines/text on a TITLE layer in the layout) filled with this
   drawing's facts (title, scale, units, sheet, revision, date, author), with no generic template
   leftovers ("COMPANY NAME", empty logo boxes, unused fields). On a drawing, clarity is the style:
   no decorative frames, fills or extra fonts. `plot {path, layout,
   paper, landscape, fit?, scale?}` / `exportpdf` writes a vector PDF (lineweights on by default). Plot
-  the model directly with `layout:"Model", scale:"1:50", paper`, or `fit:true`.
+  the model directly with `layout:"Model", scale:"1:50", paper` (exercised: an A3 PDF page), or `fit:true`.
+  `plot` also takes `device`, `plotArea`/`window`, `center`; `publish` one PDF per layout.
 - **Quantities**: `dist {p1,p2}`, `area {points|handle}`, `measuregeom`, `list {handles}`,
-  `query_entities` for counts by type/layer (bills of material: `dataextraction`).
-- **Existing files**: `inspect_drawing` first (layers, blocks, layouts, styles, extents), `find_text`
-  to read notes, `audit {fix?}` / `recover` for damaged files, `purge` to clean unused definitions.
-  `open` returns `warnings` for what the reader could not keep (some DWG proxy objects): report them.
+  `query_entities` for counts by type/layer (bills of material: `dataextraction {blocks?, tags?,
+  file?: .csv, at?: [x,y] to insert a table}`). `query_entities` and `find_text` read the **active
+  space only** (observed: the model's MTEXT is not found while a layout is current; `layout.set
+  {name:"Model"}` first).
+- **Existing files**: `inspect_drawing` first (layers, blocks, layouts, styles, extents, `readNotes`),
+  `find_text` (filter `contains` or `query`) to read notes, `audit {fix?}` / `recover` for damaged
+  files, `purge` to clean unused definitions. `open` returns `warnings` for what the reader could
+  not keep (some DWG proxy objects): report them. PDFs: `pdfimport {path, page?, text?, fills?}`
+  imports a vector page as editable objects (observed on a CadCraft-made PDF: returned handles);
+  a scanned PDF has no vector content.
 
 ## 4. Building blocks (details in the catalogue)
 
 | Goal | Commands |
 |---|---|
-| New/open/save | `new_drawing {metric}`, `open {path}`, `save {path}` (dxf/dwg; svg/png/pdf export), `saveas {path,version}` |
-| Setup | `units`, `limits`, `layer.new/set/current`, `style`, `dimstyle`, `linetype {load}`, `ltscale`, `setvar` |
+| New/open/save | `new_drawing {metric}`, `open {path}`, `save {path}` (dxf/dwg; svg/png/pdf export), `saveas {path,version}`, `import {path, at?, scale?}` (DXF/DWG/PDF page into this drawing) |
+| Setup | `units`, `limits`, `layer.new/set/current`, `layerstate.save/restore/list` (named layer sets, e.g. per sheet), `style`, `dimstyle`, `linetype {load}`, `ltscale`, `setvar` |
 | Draw | `line`, `pline`, `rectang`, `circle`, `arc`, `ellipse`, `polygon`, `spline`, `xline`, `donut`, `point` |
 | Edit | `move`, `copy`, `rotate`, `scale`, `mirror`, `offset`, `trim`, `extend`, `fillet`, `chamfer`, `stretch`, `array`, `join`, `explode`, `erase` |
-| Annotate | `text`, `mtext`, `dimlinear/aligned/radius/diameter/angular`, `mleader`, `table`, `hatch`, `revcloud` |
-| Blocks | `block`, `insert`, `attdef`, `attedit`, `wblock`, `xattach`, `purge` |
-| Sheets | `layout.new`, `pagesetup`, `viewport.set`, `mview`, `plot`, `exportpdf`, `publish` |
-| Query | `inspect_drawing`, `query_entities`, `find_text`, `dist`, `area`, `list`, `properties` |
+| Annotate | `text`, `mtext`, `dimlinear/aligned/radius/diameter/angular`, `dimspace`, `dimbreak`, `qdim`, `mleader`/`qleader`, `centermark`/`centerline {h1,h2}`, `breakline`, `table`, `hatch`, `revcloud` |
+| Blocks | `block`, `insert`, `attdef`, `attedit`, `wblock`, `xattach`, `imageattach`, `blocklibrary {path}`/`blocklibimport {path, block?}` (take blocks from a DWG/DXF library), `blockspalette`, `purge` |
+| Sheets | `layout.new`, `layout.saveas`, `pagesetup`, `viewport.set`, `mview`, `plot`, `exportpdf`, `publish`, `plotwindow` |
+| Constraints / scripting | `geomconstraint`, `dimconstraint`, `parameters`, `autoconstrain` (parametric drawing); `lisp {code}` runs AutoLISP (exercised: `(+ 1 2)` returns `3`); `script {path|data}` |
+| Query | `inspect_drawing`, `query_entities`, `find_text`, `dist`, `area`, `list`, `properties`, `selectsimilar` |
 
 ## 5. Verify loop (mandatory)
 
@@ -148,10 +196,13 @@ After each major stage:
 1. `inspect_drawing` (counts per type, layers, extents, current layer): extents far from the
    expected size mean a unit or typo error (a 6000 mm room with extents of 6 means wrong units).
 2. **Look**: `render {path:"/abs/scratch/x.png"}` (fits the extents; 1600 px wide) then Read the PNG;
-   `render {window:[[x0,y0],[x1,y1]]}` to zoom into a detail. The render is a dark-background
-   screen view, not a plot: judge geometry, text size, dimension legibility, hatch density, layer
-   colours. For a sheet: `plot {path:x.pdf, layout}` then `pdftoppm -r 60 -png x.pdf /abs/scratch/x`
-   and look at the PDF page.
+   `render {window:[[x0,y0],[x1,y1]]}` to zoom into a detail. `render` draws the **active space**:
+   after `layout.set {name:"A3"}` it shows the sheet with its viewport (observed), after
+   `layout.set {name:"Model"}` model space. Default is the dark screen view; `background:"white"` or
+   `plot_style:"monochrome.ctb"` (or `grayscale.ctb`) gives a paper-like view (white background; colour
+   7 black) that is easier to judge for legibility, but it is still not a plot. Judge geometry, text
+   size, dimension legibility, hatch density, layer colours. For a sheet: `plot {path:x.pdf, layout}`
+   then `pdftoppm -r 60 -png x.pdf /abs/scratch/x` and look at the PDF page.
 3. `query_entities {layer, type}` / `find_text` to confirm counts, handles and text content; compare
    measured values (`dist`, `area`) against the spec numbers, not just by eye.
 4. Look for: dimensions that are invisible or huge, text overlapping geometry, objects on layer 0,
@@ -176,7 +227,9 @@ cannot see the drawing until it is saved and the real app is opened on it.
 
 1. **Save** the drawing as `.dxf` (or `.dwg` if the user works in DWG) in the project directory or
    the path the user named, with a descriptive name, never over their original unless they said so.
-   Also write a PDF plot if a sheet was requested. Note the full absolute paths.
+   Also write a PDF plot if a sheet was requested. Note the full absolute paths. If the MCP
+   rejects the path (automation write root, section 1), save inside the allowed root and ask the
+   user; do not work around it.
 2. **Open CadCraft on that file, detached** (`/usr/bin/cadcraft`, `cadcraft [FILES]...`):
    `setsid cadcraft /abs/path/drawing.dxf >/dev/null 2>&1 &`
    (MIME `image/vnd.dxf` and `image/vnd.dwg`, so `setsid xdg-open /abs/path/drawing.dxf
@@ -194,10 +247,14 @@ cannot see the drawing until it is saved and the real app is opened on it.
 
 ## 8. Top gotchas (more: `references/gotchas.md`)
 
-- Default drawing is imperial; default dimension style is inch-sized and invisible in mm drawings.
-- `{last}` works only on the CLI `run` route; via MCP use the returned handle.
+- Default drawings are imperial (`Standard`, text 0.18); metric ones get `ISO-25` (text 2.5): both
+  are invisible/tiny dimensions on a building-scale mm drawing: define a scaled dimstyle.
+- `{last}` works only on the CLI `run` route (exercised on 0.21.0); via MCP use the returned handle.
 - Draw at full size; set scale only in the viewport/plot and dimstyle/text heights.
 - Hatch and dimensions go on the **current** layer; set the layer before creating them.
 - `command_line` can leave a half-finished prompt: use `cancel`. Prefer `execute` with JSON.
 - `save` to `.pdf/.svg/.png` exports only; it does not make that file the drawing's own file.
+- `find_text`, `query_entities` and `render` follow the active space (Model or layout).
 - Always `list_commands {filter}` before using a command you have not used here; params are strict.
+- With `--automation-*-root`, paths outside the roots are rejected: write inside the root and ask
+  the user, do not bypass.

@@ -1,10 +1,11 @@
-# PhotoCraft command catalogue (installed build, ~940 commands)
+# PhotoCraft command catalogue (v0.23.1: 1009 commands; 0.24.0-rc.2: 1018)
 
 Always confirm with `command_list {filter:"<text>"}` (the `params` doc is authoritative; notation
-`name:type=default`, `?` = optional). Families by id prefix: layer (221), filter (124), edit (79),
-type (67), image (66), file (58), select (35), view (31), paint (26), channel (22), path (21),
-actions (18), brush (17), layerComp (14), tools (13), history (13), gradient (12), swatches (12),
-document (11), pattern (10), shape (9), style (7), slice, timeline, notes, plugin.
+`name:type=default`, `?` = optional). Families by id prefix (v0.23.1): layer (233), filter (124), type (99),
+edit (79), image (66), file (60), select (35), view (31), paint (28), path (27), actions (27), channel (22),
+brush (21), layerComp (14), history (14), tools (13), gradient (12), swatches (12), document (11), shape (10),
+pattern (10), style (7), count (7), slice (7), timeline (7), plus cloneSource, notes, plugin. rc.2 adds a few
+(image 67, file 61, paint 29, path 29, actions 31, swatches 13, document 12).
 
 ## Documents and files
 - MCP: `doc_new {width=1920,height=1080,mode:rgb|gray|cmyk|lab,depth:8|16|32,background:white|black|transparent|#hex,name}`
@@ -12,15 +13,18 @@ document (11), pattern (10), shape (9), style (7), slice, timeline, notes, plugi
   `doc_replace_smart_object {layer,path}`; `doc_save {path?,format?,quality?,tiffLayers?}`;
   `doc_export` (same, always a conversion); `doc_export_layers {dir,format,prefix,visible_only}`;
   `doc_export_data_sets`/`doc_import_data_sets` (variable data); `doc_close {index?}`;
-  `session_list`; `doc_select {index}`; `doc_inspect`; `render_preview {max_side<=2048}`.
-- Paths only under the granted automation root (a directory passed with `--automation-read-root`/`--automation-write-root`; anything else is rejected: see SKILL.md section 1).
+  `session_list`; `doc_select {index}`; `doc_inspect`; `render_preview {max_side<=2048}` (default 1024;
+  0 or more than 2048 is an error); rc.2 also `agent_folders`.
+- Paths only under the granted automation roots (read roots repeatable and ordered; one write root; anything else is rejected: see SKILL.md section 1). `doc_save` needs the target folder to exist; `doc_export_layers` creates its folder and never overwrites.
 - Commands: `file.new`, `file.openAs`, `file.placeEmbedded {path,scale,fit,smartObject,center}`,
   `file.placeLinked`, `file.fileInfo`, `file.revert`, `file.close`, `file.export.quickExport {path}`,
   `file.export.layersToFiles`, `file.export.artboardsToFiles {dir,format,prefix,artboards,quality}`,
   `file.export.layerCompsToFiles`, `file.export.presets.*`, `file.generate.imageAssets`,
   `file.automate.fitImage`, `file.automate.batch`, `file.scripts.imageProcessor`,
   `file.automate.photomerge`, `file.automate.cropAndStraightenPhotos`, `file.automate.contactSheetII`.
-  Ambient-path ones (`file.saveACopy` etc.) are disabled in headless MCP; use `doc_save`.
+  Ambient-path ones (`file.saveACopy`, `file.export.quickExport`, `file.export.layersToFiles`,
+  `file.export.artboardsToFiles`, ...) are disabled in MCP ("uses ambient filesystem paths"): use `doc_save`,
+  `doc_export`, `doc_export_layers` (artboards export as top-level layers). They run only in standalone CLI mode.
 - Output formats: pcraft, psd, psb, png, jpg, tif, webp, exr, tga, dds, dpx, gif, bmp...
   `jpg/webp quality 1-100`; `tgaBits 24|32`; `ddsCompression none|bc1|bc2|bc3`.
 
@@ -76,7 +80,8 @@ Modes: `replace|add|subtract|intersect`.
 `paint.spotHealing {type:contentAware|createTexture|proximityMatch}`, `paint.healingBrush {source|offset,aligned,sampleLayer}`,
 `paint.cloneStamp`, `paint.patch`, `paint.remove {strokes,closeLoops,newLayer}` (background job),
 `paint.contentAwareMove`, `paint.redEye`, `paint.dodge|burn|sponge|blur|sharpen|smudge`,
-`paint.bucket {x,y,tolerance,contents,color}`, `paint.gradient {from,to,style,colors|stops,opacity,mode}`,
+`paint.bucket {x,y,tolerance,contents,color}`, `paint.gradient {from,to,style,colors|stops,transparency,opacity,mode}`
+(stops take `"#rrggbb"` only: `"#00000000"` is "bad stop colour"; fade with `transparency:[[t,0..100],...]`),
 `edit.fill {contents:foreground|background|color|contentAware|pattern|history|black|gray|white,color,mode,opacity}`,
 `edit.contentAwareFill {sampling,margin,output:current|new|duplicate}`, `edit.stroke {width,color,location}`,
 `edit.clear`, `tools.setColors {foreground,background}`, `tools.setBrush`, `filter.liquify {strokes}`.
@@ -112,14 +117,18 @@ paths: `path.set`, `path.list`, `path.fill`, `path.stroke`, `path.toSelection`, 
 
 ## Bridge mode (live app)
 `ui_inspect`, `ui_screenshot`, `ui_pointer {events:[{kind,x,y}]}`, `ui_set {fields:{tool,zoom,fit,theme,...}}`,
-`ui_menu_invoke`, `control_call {method}` exist only when the MCP was started with
-`photocraft-cli mcp --bridge 127.0.0.1:PORT --control-token-file F` against `photocraft --control PORT`
-(the app then enforces its own `--automation-read-root/--automation-write-root`). In headless they
-error: "needs bridge mode". Not needed for the normal flow.
+`ui_menu_invoke`, `control_call {method}` exist only against a live app: `photocraft-cli mcp --bridge
+127.0.0.1:PORT --control-token-file F` with `photocraft --control PORT` (the app enforces its own
+`--automation-read-root/--automation-write-root`; root flags on the bridge are refused). **[rc.2]** plain
+`photocraft-cli mcp` also reaches the open window when the launcher's agents switch is on (docs; not
+exercised). Headless they error "needs bridge mode". Not needed for the normal flow.
 
-## Error messages seen
-- `automation filesystem access is not granted: read|write authority is absent` -> no roots (session predates the config); CLI route.
-- `automation path rejected: absolute paths must be inside the automation root` -> path outside the automation root; CLI route.
+## Error messages seen (v0.23.1 and rc.2)
+- `automation filesystem access is not granted: read|write authority is absent` -> no root for that direction (or a session that predates the config).
+- `automation path rejected: absolute paths must be inside an automation read root: <path>` (read) / `... inside the automation root: <path>` (write) -> path outside the granted roots. A boundary: report it, do not bypass it.
 - `automation command ... uses ambient filesystem paths and is disabled; use capability-scoped document methods`.
-- `command ... is not available right now: filters need a pixel layer (active layer is a Shape layer)`.
-- `unknown command` (CLI/batch) -> typo in id; `command_list {filter}`.
+- `I/O: automation write <path> failed (NotFound)` -> the target folder does not exist; `... create export <name> failed (AlreadyExists)` -> `doc_export_layers` never overwrites.
+- `command ... is not available right now: filters need a pixel layer (active layer is a Shape layer)` / `... no selection`.
+- `automation preview side exceeds 2048 pixels` -> `render_preview max_side` 0 or above 2048.
+- `invalid parameters for layer.select: no layer named ...` -> read the name from `doc_inspect` (JPG "Background", PNG "Layer 0").
+- `unknown command` (CLI/batch) -> typo in id; `command_list {filter}`. `command_batch` steps use `id`; a `command` key is `-32602`.

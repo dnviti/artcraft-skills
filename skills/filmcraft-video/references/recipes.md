@@ -31,9 +31,11 @@ after each block. Work on a saved `.fcproj`; sources stay untouched.
 5. Look: `lumetri.applyPreset {name:"Golden Dusk", clips:[...]}` at reduced strength by tuning params, or an adjustment layer: `file.newAdjustmentLayer {seconds:<seq length>}` then
    `timeline.place {item:<adj item>, track:"V2", seconds:0}` and apply `lumetri` on that clip so one grade covers the sequence.
 6. Vignette: `lumetri.setSection {clip, section:"vignette", on:true}` or the `vignette` effect. Verify with before/after frames (toggle `effects.toggleEnabled`).
+7. Reuse the grade elsewhere: `lumetri.exportCube {clip, path:"/abs/look.cube", size:33}` bakes the clip's grade into a LUT (the reply's `leftOut` lists effects it cannot hold),
+   then `lut.import` + `lumetri.setLook` on other clips. A Three-Way Color Corrector (`three_way_color`) can be added with `effects.apply`.
 
 ## 4. Speed ramp / slow motion
-- Constant: `clip.speedDuration {clips:[v], speed:50, interpolation:"opticalFlow"}` (linked audio clip: mute it or pitch-correct separately).
+- Constant: `clip.speedDuration {clips:[v], speed:50, interpolation:"opticalFlow", maintainPitch:true}` (`maintainPitch` time-stretches the linked audio; without it mute or pitch-correct the audio separately).
 - Ramp: keyframe `time_remap` `speed`: `effects.setParam {clip:v, effect:"time_remap", param:"speed", value:100, time:<ticks>, keyframe:true}` then 40 at a later key,
   `effects.setInterpolation {..., interpolation:"easeIn"|"easeOut"}`. Check frames either side.
 - Freeze: `clip.frameHold {clips:[v], time}` or `clip.insertFrameHoldSegment {clip, time, seconds:2}`.
@@ -43,7 +45,7 @@ after each block. Work on a saved `.fcproj`; sources stay untouched.
 2. `clip.fillFrame {clips:[v]}`, then reposition: `effects.setParam {clip:v, effect:"motion", param:"position", value:[x,y]}` to follow the subject (keyframe with `time`, `keyframe:true`),
    or try the `auto_reframe` effect.
 3. Title with `graphics.newText {text, size:96, font, position:[540,1500], seconds, time:0}` inside the platform safe zone (keep about 12 % at top and 20 % at bottom free).
-4. Export `Social Vertical 1080×1920` (H.264, 12 Mbps), loudness `loudnessLufs:-14`.
+4. Export `Social Vertical 1080×1920` (H.264, 12 Mbps) or the platform presets `TikTok 1080×1920`, `Instagram Reels 1080×1920`, `YouTube Shorts 1080×1920` (0.17+), loudness `loudnessLufs:-14`.
 
 ## 6. Titles and lower thirds
 `graphics.newText {text:"Name", size:64, fontStyle:"Bold", position:[160,900], seconds:4, time:<ticks>, track:2}` + `graphics.newRectangle {position, size, seconds}` under it; style

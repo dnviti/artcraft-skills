@@ -9,12 +9,15 @@ metadata:
 
 # EffectCraft motion graphics
 
-EffectCraft is an open-source, After Effects-class compositor (alpha, v0.18): compositions made of
-layers (solid, shape, text, footage, null, adjustment, camera, light, 3D primitives, nested comps),
-keyframes and expressions, 307 effects, masks, roto, tracking, text animators, 3D, Essential
-Graphics templates, a render queue, Lottie import/export. Project file: `.ecproj` (versioned JSON).
-You drive it with the `effectcraft` MCP server (headless engine, no window) or with `effectcraft-cli`
-from Bash. This skill says what to build, in what order, to what quality bar, and how to hand it over.
+EffectCraft is an open-source, After Effects-class compositor (alpha; this skill is verified against
+v0.26.0, release notes at github.com/storytold/effectcraft/releases/tag/v0.26.0 and the installed
+`effectcraft-cli` 0.26.0 from the RPM): compositions made of layers (solid, shape, text, footage, null,
+adjustment, camera, light, 3D primitives, nested comps), keyframes and expressions, 308 effects, masks, roto,
+tracking, text animators, 3D, Essential Graphics templates, a render queue, Lottie import/export,
+After Effects project import/export (`.aep`). Project file: `.ecproj` (versioned JSON).
+You drive it with the `effectcraft` MCP server (headless engine, no window) or, when the user has asked
+for standalone shell work, with `effectcraft-cli` from Bash. This skill says what to build, in what order,
+to what quality bar, and how to hand it over.
 
 **Motion has an accent; the default one is the preset pack.** Left alone you will ease everything in
 and out, slide it up with a fade, add a glow and spin the logo. Distinctive motion borrows its
@@ -30,15 +33,27 @@ user's direction win.
 
 ## 0. Ground rules for the tools
 
-MCP tools: `command_list`, `command_run`, `command_batch`, `batch`, `list_commands`/`execute_command`
-(aliases of the first two), `describe_command`, `doc_inspect`, `get_project`, `get_comp`, `get_layer`,
-`get_property`, `set_property`, `add_keyframe`, `add_effect`, `list_effects`, `list_fonts`, `get_state`,
-`render_frame`/`render_preview`, `open_project`, `save_project`, `undo`, `redo`, `history`, `run_script`,
-`script_ui`. They are deferred: load schemas with ToolSearch (`+effectcraft`, max_results 30) first.
+MCP tools (27 in `tools/list` of 0.26.0): `command_list`, `command_run`, `command_batch`, `batch`,
+`list_commands`/`execute_command` (aliases of the first two), `describe_command` (`command` or `id`),
+`doc_inspect`, `get_project`, `get_comp`, `get_layer`, `get_property`, `set_property`, `add_keyframe`,
+`add_effect`, `list_effects`, `list_fonts`, `get_state`, `render_frame`/`render_preview`, `open_project`,
+`save_project`, `undo`, `redo`, `history`, `run_script`, `script_ui`. They are deferred: load schemas with
+ToolSearch (`+effectcraft`, max_results 30) first.
 
-- **Every action is a command** (735). Discover with `command_list {filter:"keys."}` (id, label, `params`
-  doc, `why` when disabled). Never call it unfiltered (135 KB). `describe_command {command}` returns a
-  JSON schema; `execute_command`/`command_run` reject unknown keys. Trust the installed `params` doc.
+- **Only the ArtCraft aggregate server is exposed** (`craft_list_apps`, `craft_find_tools {app,query}`,
+  `craft_describe_tool {app,tool}`, `craft_call_tool {app,tool,arguments}`)? Take the EffectCraft app id from
+  `craft_list_apps`, scope every search to it (`craft_find_tools {app, query:"layer"}`), read the schema with
+  `craft_describe_tool` and call the tools and commands below through `craft_call_tool`. The Launcher's
+  "AI agents" switch must be on; if it is off, tell the user once and never flip it yourself. `timeoutSeconds` is
+  an optional per-call deadline (600 s by default, up to 3600 s): a call that overruns it makes the gateway stop that app's server, losing unsaved headless work, so save first and give long renders a deadline that fits. The four aggregate
+  schemas come from the installed Launcher's `craft-ai-mcp --stdio`; the pass-through of this app's tools
+  was not exercised here (switch off).
+- **Every action is a command** (766 in 0.26.0; `get_state` → `app` reports the live command and effect
+  counts, import/export formats and the parity summary). Discover with `command_list {filter:"keys."}` (id,
+  label, `params` doc, `why` when disabled); `compact:true` returns only ids and labels, `schemas:true` adds
+  each command's JSON schema. Never call it unfiltered without `compact` (the full list is about 148 KB).
+  `describe_command {command}` returns one command's JSON schema; `execute_command`/`command_run` reject
+  unknown keys. Trust the installed `params` doc.
 - **Times are seconds.** `set_property`/`add_keyframe` `time` = comp seconds; the command `prop.set`
   takes layer seconds by default (`timeBase:"comp"` to switch). Pixels: comp space, origin top-left, y down.
 - **Ids**: `comp.new` returns `{comp:id}`, `layer.new*` returns `{layer:id}` (a stable uid like 27, **not**
@@ -54,34 +69,45 @@ MCP tools: `command_list`, `command_run`, `command_batch`, `batch`, `list_comman
   lists every param path. `list_effects {filter}` for ids, categories (Keying, Blur & Sharpen, Color
   Correction, Distort, Generate, Simulation, Stylize, Transition, Time, Perspective...), and
   `command_run effect.list {filter:"Glow"}` for param ids, ranges, enum options.
-- **Atomic multi-step**: `batch {steps:[{command,params}], label}` = one undo step, rolls back on failure;
-  a string param `"$N"`/`"$N.key"` is the result of step N (1-based). `command_batch {steps:[{id,params}]}` is not atomic.
+- **Atomic multi-step**: `batch {steps:[{command,params}], label, atomic?}` = one undo step, rolls back on failure
+  (`atomic:false` keeps the steps done); a string param `"$N"`/`"$N.key"` is the result of step N (1-based).
+  `command_batch {steps:[{id,params}]}` is not atomic.
 - A failing command leaves the project unchanged; read the error. Programmatic calls never open dialogs.
 
 ## 1. File access: check this first
 
 `effectcraft-cli mcp` accepts `--automation-read-root DIR` / `--automation-write-root DIR` (repeatable).
-- **Without roots**: unrestricted (verified), scripts allowed.
+- **Without roots**: unrestricted (verified on 0.26.0), scripts allowed.
 - **With roots** (MCP registered with `--automation-read-root/--automation-write-root`): reads must be under a
   read or write root, writes under a write root, anything else fails with `cannot read/write ...: it is
-  outside the automation roots`. **While confined, scripting is refused**: `run_script`, `file.runScript`,
-  `script.run` fail with "not available while file access is confined". Do not try to work around it:
-  express the work with commands (everything a script does has a command), or tell the user once.
-- **Preflight** at the start: `get_state`, then try the real `open_project`/`save_project` path. If a
-  path is refused, put files in an allowed folder (the project dir, or a scratch dir inside a granted
-  root) and tell the user once that widening the roots is the cleaner fix (add
-  `"--automation-read-root","/abs/dir","--automation-write-root","/abs/dir"` to the MCP server args, e.g.
-  re-register it with `claude mcp add`, restart Claude Code). Never edit the user's config yourself.
-- **CLI route** (Bash, not confined, works anywhere; each call is a full pipeline on a project file):
+  outside the automation roots (automation write roots: ...)` (verified on 0.26.0; this also covers
+  `renderQueue.add` outputs). **While confined, scripting is refused**: `run_script`, `file.runScript`,
+  `script.run` fail with "not available while file access is confined". The 0.24.1 release notes also say a
+  confined `batch` cannot take a step's params from a `$N` reference; in a 0.26.0 probe a layer id via
+  `"$1.layer"` still worked, so expect refusals mainly for path-like params and fall back to separate steps.
+- **A denial is the user's grant, not an obstacle.** Do not switch to `effectcraft-cli`, a second MCP server,
+  the app's UI tools or any other less restricted interface to get around a refused path or refused
+  scripting. Express the work with commands (everything a script does has a command) inside the granted
+  folders, or tell the user once what is refused and that widening the roots (add
+  `"--automation-read-root","/abs/dir","--automation-write-root","/abs/dir"` to the MCP server args,
+  restart the client) is their decision. Never edit the user's config yourself.
+- **Preflight** at the start: `get_state`, then try the real `open_project`/`save_project` path. If a path is
+  refused, use a folder inside a granted root (the project dir, or a scratch dir inside a root).
+- **Standalone CLI route** (only when the user asked for shell/CLI work, or no MCP server is involved; run it in a
+  scratch or project directory the user named; each call is a full pipeline on a project file, so it is not a
+  fallback for a confined MCP session):
   ```bash
   effectcraft-cli info --project /abs/x.ecproj                      # summary
-  effectcraft-cli exec comp.new '{"name":"Main"}' --project /abs/x.ecproj --save
+  effectcraft-cli exec comp.new --params '{"name":"Main"}' --project /abs/x.ecproj --save
   effectcraft-cli set Main '#1' transform/position '[100,360]' --time 0 /abs/x.ecproj --save
   effectcraft-cli render-frame --comp Main --time 1.2 --max-side 960 --out /scratch/f.png --project /abs/x.ecproj
   effectcraft-cli render --project /abs/x.ecproj --comp Main --out /abs/out.mp4 --format h264
-  effectcraft-cli script FILE.jsx /abs/x.ecproj      # JSX/AE object model; only here, user-visible; use sparingly
+  effectcraft-cli run --commands steps.jsonl --project /abs/x.ecproj --save   # {"command","params"} per line or stdin (-)
+  effectcraft-cli script FILE.jsx /abs/x.ecproj      # JSX/AE object model; user-visible; use sparingly
   ```
-  `--save`/`--save-as F` persist; `--json` machine output; `run <id> <json> ...` chains commands.
+  `--save`/`--save-as F` persist; `--json` machine output; `run <id> <json> ...` chains commands;
+  `--progress` prints render progress on stderr; `replay SCRIPT.jsonl` re-runs a repro script
+  (`journal.export` writes the steps since the project was opened).
 
 ## 2. Workflow
 
@@ -140,8 +166,10 @@ Scale to the request: a title card is one comp, 3 layers and 6 keyframes, not a 
 - **Keying** (green screen): Key Light (`ec.keying.keylight`: screenColour, screenGain, screenBalance, clip
   black/white, `view` to inspect the matte, despill) or Color Difference Key / Screen Key, then Advanced Spill
   Suppressor, Matte Choker / Refine Soft Matte; garbage mask first (`layer.addMask` / `mask.new`) and view
-  Screen Matte/Final Result. Roto: `roto.*` (Roto Brush; the MobileSAM model is an optional download, ask before
-  `roto.model.download`), `objectMatte.apply`, `track.mask`.
+  Screen Matte/Final Result. Roto: `roto.*` (Roto Brush; `roto.model.select {id}` takes `classical` (built in),
+  `mobilesam` or `sam2.1-hiera-tiny|small|base-plus|large`, the last four optional downloads: `roto.models` lists
+  what is installed, and `roto.model.download` uses curl and the network, so ask first), `objectMatte.apply`,
+  `track.mask`.
 - **Tracking**: `track.new {layer, kind:transform|stabilize|affine|perspective}` -> `track.setPoint` ->
   `track.analyze {wait:true}` -> `track.apply` (writes keyframes to a target layer: `track.setTarget`);
   `track.warpStabilizer` / `warp.analyze` for shaky footage; `track.camera` (3D Camera Tracker) then
@@ -151,7 +179,10 @@ Scale to the request: a title card is one comp, 3 layers and 6 keyframes, not a 
 - **Colour & bit depth**: `file.projectSettings {bitDepth:8|16|32, colorEngine, workingSpace, linearize}`; default 8 bpc
   sRGB. 16/32 bpc for glow/gradients that band, or HDR/linear work; ACES via `colorEngine:"ocio"`.
 - **Footage**: `file.import {paths, addToComp:true}` (stills, video, audio, image sequences with `sequence:true`,
-  PSD/AI/PDF with `importAs`, Lottie via `file.importLottie`, `.ecproj` via `file.importProject`); pick
+  PSD/AI/PDF with `importAs`, Lottie via `file.importLottie`, `.ecproj` via `file.importProject`, After
+  Effects projects via `file.importAep {path (.aep|.aepx), dryRun, allowLosses, applySettings}`: run `dryRun:true`
+  first and read the loss report; `.aep` import/export is in the 0.22+ notes and `file.exportAep {dryRun}` returned
+  a report with `limitations` in a 0.26.0 probe, import itself was not exercised); pick
   `file.interpretFootage` for frame rate/alpha/colour profile; heavy footage: `file.createProxy` +
   `file.useProxy`, render with proxies off (`renderQueue.setRenderSettings proxyUse:"none"`).
   Missing media: `footage.missing`, `file.relinkFootage {folder, dryRun:true}`.
@@ -181,7 +212,7 @@ Scale to the request: a title card is one comp, 3 layers and 6 keyframes, not a 
 | Track | `track.new/analyze/apply`, `track.warpStabilizer`, `track.camera`, `track.mask`, `puppet.addPin` |
 | Look | `view` commands are UI only; use effects (`ec.color.*`, Glow, Curves, Tint, Vignette via CC Vignette) |
 | Inspect | `get_project`, `get_comp`, `get_layer {flat}`, `comp.info`, `project.summary`, `expr.errors`, `jobs.list` |
-| Output | `render_frame`, `renderQueue.add/render`, `comp.saveFrameAs`, `comp.saveFrameAsPsd`, `file.exportLottie`, `file.exportTimeline` |
+| Output | `render_frame`, `renderQueue.add/render`, `comp.saveFrameAs`, `comp.saveFrameAsPsd`, `file.exportLottie`, `file.exportTimeline`, `file.exportAep`, `camera.exportBlender` (3D Camera Tracker solve to a Blender `.py`; command doc only) |
 
 ## 5. Verify loop (mandatory)
 
@@ -195,9 +226,13 @@ After each block, not only at the end:
    blown glow, aliasing, text clipped by its box, unintended black/transparent areas.
 3. **Expressions**: `expr.errors` returns the list; fix or remove failing ones.
 4. **Motion**: sample positions at several times (`get_property {path, time}`) to confirm easing and end values;
-   a few frame previews at `time` 0.1 s apart reveal pops, overshoot and holds.
-5. **Cheap clip check** (optional, once): render a quarter-res few-second clip with `effectcraft-cli render
-   --start 0 --end 2 --resolution quarter --out /scratch/p.mp4`, then extract frames with
+   one `render_frame {times:[0,0.1,0.2,...], columns:4, max_side:320}` returns a labelled contact sheet of up to
+   64 frames in a single PNG (0.26.0; `path` keeps it, `inline:false` returns only its metadata), which reveals
+   pops, overshoot and holds better than single frames.
+5. **Cheap clip check** (optional, once): render a quarter-res few-second clip with the render queue
+   (`renderQueue.add {format:"h264", resolution:"quarter", timeSpan:"custom", start:0, end:2, output:"/scratch/p.mp4"}`
+   then `renderQueue.render {wait:true}`; or, for standalone CLI work the user asked for, `effectcraft-cli render
+   --start 0 --end 2 --resolution quarter --out /scratch/p.mp4`), then extract frames with
    `ffmpeg -v error -i p.mp4 -vf fps=4 /scratch/p_%02d.png` and Read a few; `ffprobe` confirms size/fps/frames.
 6. Before saving: no stray test layers, layer names sensible, comp duration/work area right, footage online (`footage.missing`).
 7. **Fresh-eyes review** (anything beyond a small edit, before section 8): a fresh subagent with a clean
@@ -219,14 +254,20 @@ session is lost when the MCP server stops: save before finishing (the server can
 ## 7. Render / export (after acceptance)
 
 Render queue (what the app uses): `renderQueue.add {comp, format, output, resolution, timeSpan, channels, ...}` then
-`renderQueue.render {wait:true}` (`renderQueue.list/stop`, `jobs.list`). Quick: `effectcraft-cli render --comp Main
---out FILE --format F [--start S --end E | --work-area] [--fps N] [--resolution full|half|third|quarter|K]
-[--quality best|draft] [--channels rgb|rgba]`.
-- Formats (verified list): `h264`, `hevc`, `av1` (mp4), `prores` (mov, `proresProfile` proxy|lt|standard|hq|4444|4444xq),
-  `uncompressed` (mov), `webm` (VP9/AV1 + Opus), `gif`, sequences `png`/`jpeg`/`tiff`/`exr`, audio `wav`/`aiff`.
-  Alpha (`channels:"rgba"`): ProRes 4444, WebM, PNG/TIFF/EXR sequences, GIF; not H.264/HEVC/AV1. Run
-  `renderQueue.formats` for what this build offers.
-- Defaults: H.264 15 Mbps "Match Render Settings". Tune with `bitrate` (kbps), `rateControl`, `keyframeInterval`,
+`renderQueue.render {wait:true}` (`renderQueue.list/stop`, `jobs.list`); the `render` result lists per item
+`last_timing` with the `encoder` that ran. Quick, for standalone CLI work the user asked for:
+`effectcraft-cli render --comp Main --out FILE --format F [--start S --end E | --work-area] [--fps N]
+[--resolution full|half|third|quarter|K] [--quality best|draft] [--channels rgb|rgba]`.
+- Formats (`renderQueue.formats` on 0.26.0, all `available:true`): `h264`, `hevc`, `av1` (mp4; HEVC and AV1 render with
+  the built-in software encoder, 50-frame 320x180 probes encoded and `ffprobe` read back `hevc`/`av1`), `prores`
+  (mov, `proresProfile` proxy|lt|standard|hq|4444|4444xq), `uncompressed` (mov), `webm` (VP9 + Opus, `webmCodec:av1`
+  optional), `gif`, sequences `png`/`jpeg`/`tiff`/`exr`/`tga`, audio `wav`/`aiff`.
+  Alpha (`channels:"rgba"`): ProRes, Uncompressed, WebM, PNG/TIFF/EXR/TGA sequences, GIF; not H.264/HEVC/AV1/JPEG.
+  HEVC/AV1 take `profile:"main"|"main10"`, `level`, `rateControl:"bitrate"|"quality"` and `keyframeInterval`
+  (CLI `--profile --level --rate-control --video-quality --keyint`); OpenEXR takes `exrCompression`
+  (none|rle|zips|zip|piz|pxr24|b44|b44a|dwaa|dwab) and `exrBitDepth:"half"|"float"` (the 0.19-0.22 notes).
+  H.264/HEVC/AV1 are tagged with the frames' own colour (0.22 notes). Re-run `renderQueue.formats` on other builds.
+- Defaults (0.26.0 probe): H.264 15 Mbps, HEVC/AV1/WebM 10 Mbps, all `rateControl` bitrate. Tune with `bitrate` (kbps), `rateControl`, `keyframeInterval`,
   `audio:on|off`, `audioBitrate`. Web/social: H.264 MP4, 8-15 Mbps for 1080p, AAC audio comes from the comp's audio layers.
   Editing handoff (to filmcraft-video or another NLE): ProRes 422 HQ (opaque) or 4444 (alpha), or a PNG/EXR sequence.
   Transparent overlay for web: WebM (VP9) with alpha. Looping badge/sticker: GIF (small) or WebM/APNG-like PNG sequence.
@@ -260,7 +301,7 @@ work until it is saved and the real app is opened on it.
 
 ## 9. Top gotchas (more in `references/command-catalog.md`)
 
-- Confined MCP (`--automation-*-root`): scripting is refused and paths outside the roots fail; do not retry, change path.
+- Confined MCP (`--automation-*-root`): scripting is refused and paths outside the roots fail; do not retry, change path inside the roots or tell the user. Do not move the work to `effectcraft-cli` or another interface to get around the refusal (section 1).
 - `comp` omitted = active comp; after `open_project` or `file.newProject` the active comp may be null: `comp.open`/`comp.new` first.
 - Layer ids are uids; `#n` indexes shift when layers are added; re-read `get_comp` after structural edits.
 - `prop.set` time defaults to *layer* seconds, `set_property`/`add_keyframe` to comp seconds; a layer starting at t>0 offsets them.
@@ -273,7 +314,7 @@ work until it is saved and the real app is opened on it.
 - Headless render is CPU (`--gpu` flag on the CLI); big comps are slow: preview at `max_side` 480-960 and render quarter-res drafts.
 - Renders write beside `--out`; a relative path is relative to the working directory: use absolute paths.
 - `help.*`, `view.*`, `window.*`, `shortcuts.*` commands are UI-only in headless; they do nothing useful.
-- Roto/face models are optional downloads (`roto.model.download`, `face.model.download` use curl and the network): ask first.
+- Roto/face models and community plug-ins (`library.install`, `library.update`, `effect.plugins.install`) are optional downloads or third-party code (`roto.model.download`, `face.model.download` use curl and the network): ask first.
 - Alpha status: some effects/parity gaps exist (`docs/gaps.md` in the app repo); if an effect misbehaves, try the
   Legacy/Obsolete variant or another route and note it for the user.
 - Cleanup: close nothing the user opened; delete only scratch files you created.

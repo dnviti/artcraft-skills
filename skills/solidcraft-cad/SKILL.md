@@ -1,6 +1,6 @@
 ---
 name: solidcraft-cad
-description: "Design parametric 3D parts in SolidCraft (ArtCraft's parametric CAD app, driven through the `solidcraft` MCP server, tools `mcp__solidcraft__*`; units mm, Z up). Use whenever the user mentions SolidCraft or its MCP tools, or asks to design, model or build a 3D part: bracket, mount, plate, flange, enclosure/box with lid, gear, standoff, clip, adapter, jig, anything 3D-printable or machinable; or to change a parameter of, measure, check, import (STEP/STL/3MF) or export (STEP/STL/3MF) a SolidCraft design. Covers parameters-first modeling, fully constrained sketches, extrude/revolve/fillet/shell/hole/pattern/mirror, printability rules, the measure-against-spec verify loop, saving, and the mandatory \"show and approve\" phase (save the .solidcraft file, open the desktop app, wait for the user's acceptance)."
+description: "Design parametric 3D parts in SolidCraft (ArtCraft's parametric CAD app, driven through the `solidcraft` MCP server, tools `mcp__solidcraft__*`; units mm, Z up). Use whenever the user mentions SolidCraft or its MCP tools, or asks to design, model or build a 3D part: bracket, mount, plate, flange, enclosure/box with lid, gear, standoff, clip, adapter, jig, anything 3D-printable or machinable; or to change a parameter of, measure, check, import (STEP/STL/3MF) or export (STEP/STL/3MF) a SolidCraft design. Covers parameters-first modeling, fully constrained sketches, extrude/revolve/fillet/shell/hole/pattern/mirror, printability rules, the measure-against-spec verify loop, the default 8-tool MCP surface (find_commands/call_command) and the mandatory \"show and approve\" phase (save the .sc file, open the desktop app, wait for the user's acceptance)."
 license: MIT
 metadata:
   author: dnviti
@@ -15,31 +15,61 @@ skill says **what to build, in what order, to what quality bar**, and how to fin
 export). The MCP ships its own command reference; this skill folds in the essentials and tells you
 when to read more.
 
+Written against **SolidCraft 0.53.0** (locally installed RPM `solidcraft-0.53.0-1`; release notes
+<https://github.com/tangency-labs/solidcraft/releases/tag/v0.53.0>; user docs
+<https://docs.solidcraft.io/>, MCP guide `guide/mcp.html`). Tool lists, schemas and the replies quoted
+below were read from that build's `solidcraft-cli mcp --headless` (`tools/list`, `--all-tools`) and
+exercised in a disposable headless session; items taken only from the docs are marked "documented".
+Re-check them after an upgrade (`version` tool, or `solidcraft-cli --help`).
+
 - Command shapes, ids, traps and a worked example (read it once per task if unsure):
   `skill_reference {"skill":"solidcraft-modeling"}` (default `reference.md`; `SKILL.md` has the
   build recipe). Also `solidcraft-editing`, `solidcraft-checking` (parameter-range walks, STEP
-  comparison), `solidcraft-mechanisms` (assemblies, joints).
+  comparison), `solidcraft-mechanisms` (assemblies, joints), `solidcraft-sheetmetal` (flanges,
+  flat pattern, bend table) and `solidcraft-reporting` (minimal bug report). Unknown names are
+  refused with the list of the six.
 - More detail and recipes: `references/recipes.md`; traps: `references/gotchas.md` (in this skill).
 
 ## 0. Ground rules for the tools
 
-Tools are deferred: load schemas with ToolSearch (`+solidcraft`, max_results 30) before calling.
+Tools may be deferred: load schemas with ToolSearch (`+solidcraft`) before calling.
 
-`batch`, `execute`, `list_commands`, `describe_command`, `inspect_design`, `measure`,
-`body_topology`, `set_parameter`, `screenshot`, `save`, `open`, `export`, `new_design`, `undo`,
-`redo`, `running`, `pending`, `crash_reports`, `skill_reference`.
+If no `mcp__solidcraft__*` tools are exposed but the aggregated ArtCraft server (`craft-ai-mcp`) is, use its four tools with `app` set to the id `craft_list_apps` gives for SolidCraft: `craft_find_tools {app, query}` (always scope to the app), `craft_describe_tool {app, tool}`, `craft_call_tool {app, tool, arguments}`, and expect the app's own tool names and arguments (`batch`, `measure`, `find_commands`, ...; which of them it lists is unverified). If `craft_list_apps` says AI agents are off, ask the user to enable ArtCraft Launcher > Settings > AI agents > Let AI agents use Craft apps; never change it yourself. `craft_call_tool` also takes an optional `timeoutSeconds` deadline (default 600 s, at most 3600): a call that runs past it stops that app's server and loses unsaved headless work, so save first and leave it out unless a long job needs more time. (Schemas read from `craft-ai-mcp --stdio`; the app listing was not available here because AI agents were off.)
 
-- **Never call `list_commands` unfiltered** (over 100 KB). Filter on a distinctive word (`"hole"`,
-  `"slot"`, `"sketch.constraint"`, `"pattern"`). `describe_command {id}` gives one command's params.
+**Default surface (observed, 0.53.0).** `solidcraft-cli mcp` lists only 8 core tools: `find_commands`,
+`call_command`, `batch`, `inspect_design`, `measure`, `body_topology`, `pending`, `skill_reference`.
+Everything else (`execute`, `list_commands`, `describe_command`, `set_parameter`, `check_parameters`,
+`screenshot`, `compare_picture`, `export`, `save`, `open`, `new_design`, `undo`, `redo`,
+`crash_reports`, `running`, `cancel`, `version`; with the desktop app also `documents`, `quit_app`,
+`preferences`, `agent_cursor`, `assistant_*`) is not listed but still answers when called by name;
+`--all-tools` or `SOLIDCRAFT_MCP_ALL_TOOLS=1` lists them all. Whether your client lets you call an
+unlisted tool is client-dependent (unverified), so plan on the core set and translate:
+
+| You want | On the core surface |
+|---|---|
+| find a command and its params | `find_commands {query, limit?(max 25), detail?}` (instead of `list_commands`/`describe_command`); shell: `solidcraft-cli commands FILTER`, `solidcraft-cli commands --id solid.fillet` (docs + schemas) |
+| run one command | `call_command {id, params}` (checked against the schema first: a mismatch names the field and runs nothing), or a `batch` step |
+| change a parameter | batch step `{"command":"set_parameter","params":{"name","value"}}` or `parameters.change`; several: one `batch` with `coalesce_parameters:true` |
+| try values without keeping them | `call_command inspect.parameter_variants {variants:[{name,set:{P:"40 mm"}}]}` (1-12 sets) or `inspect.parameter_sweep {parameter, values|from,to,steps}`: volume, mass, failed features, nothing kept (replaces `check_parameters`) |
+| save / export / open / new / undo | batch steps `save`, `export`, `open`, `new_design`, `undo`, or `call_command` `file.save` / `file.save_as` / `file.export` / `doc.open` / `file.new` / `edit.undo` |
+| look at the model | `screenshot` is neither a command nor a batch step. Call it by name if the client allows (or start the server with `--all-tools`), else save the design and run `solidcraft-cli snapshot design.sc --out shot.png --view iso` (also `--section z=10`, `--param NAME=EXPR`), then open the PNG |
+| topology | `body_topology` (core tool, not a batch step) |
+
+- **Look up commands narrowly**: `find_commands` answers the best 5 by default; use a distinctive
+  word (`"hole"`, `"slot"`, `"sketch.constraint"`, `"pattern"`) and `detail:true` for the full
+  parameter notes. An unfiltered `list_commands` is about 350 KB: never.
 - **Check what you are driving first**: `inspect_design {"measure":false,"sketches":false}`. The
-  server instructions end with `Backend: headless` (in-process session, the user sees nothing) or
-  `Backend: connected to the SolidCraft app` (the user watches). If the design already has
-  timeline features, do not `new_design`/`open` without asking: both discard unsaved work.
+  server instructions end with `Backend: headless in-process SolidCraft session` (the user sees
+  nothing) or `Backend: connected to the SolidCraft app` (the user watches). If the design already
+  has timeline features, do not `new_design`/`open` without asking: both discard unsaved work.
 - **Batch for atomicity**: `batch {commands:[{command, params}]}` is all-or-nothing (rolled back on
   the first error; reply names `failed.index` and `failed.error`). Build a stage per batch:
   (1) parameters, sketch, dimensions, finish, first feature; (2) fillets/shell; (3) holes, cuts,
   patterns. Put a risky step (booleans between curved faces) in its own batch. Pass
-  `"verbose": false` to keep replies small.
+  `"verbose": false` to keep replies small. Useful options: `expect:{volume_mm3, tol?, bodies?,
+  bbox?}` checks the numbers you computed (a mismatch is a tool error, the design stays as built);
+  `dry_run:true` runs everything then rolls back (refuses save/export); `report:true` adds what
+  changed per body; `path` runs steps from a script file (as `solidcraft-cli script` writes).
 - **Lengths are mm**, unit suffixes work (`"1 in"`, `"30 deg"`); any numeric field may be an
   expression naming parameters (`"w/2 - wall - 6"`). A plain number never follows a parameter.
 - **Sketch ids are predictable**: `l1`, `c1`, `a1`, `p1`, `c1.center`, `l1.start`, `origin`;
@@ -49,9 +79,11 @@ Tools are deferred: load schemas with ToolSearch (`+solidcraft`, max_results 30)
   cancelled**. Never resend it. Call `pending` (waits up to 60 s; `done:false` means call it
   again). `running` shows what the app is executing/queued, answering at once; use it when a call
   timed out or the app feels slow, before re-sending a change. Other calls queue behind a running
-  one.
+  one (bridged only; headless calls always run to the end).
 - **Failures leave the design unchanged**; a feature that "succeeds" can still have missed (a cut
   that hits nothing). Only `measure` against your numbers proves it.
+- **Compact output** (`--compact`, documented): `inspect_design` summarises sketches; ask for
+  `sketches:["Name"]` to see one in full. It is a server option, not something to switch from here.
 
 ## 1. Workflow overview
 
@@ -63,8 +95,9 @@ Tools are deferred: load schemas with ToolSearch (`+solidcraft`, max_results 30)
    every edge/face pick, **expected volume and bounding box** (compute by hand).
 3. **Build** in 3-4 batches (section 3-4).
 4. **Verify loop** after each stage (section 5).
-5. **Parameter test**: `set_parameter` to a very different value, expect `errors: []`, `measure`
-   again, then set back.
+5. **Parameter test**: change a driving parameter to a very different value (batch step
+   `set_parameter`), expect `errors: []`, `measure` again, then set back; or compare several
+   values without keeping any (`inspect.parameter_variants`, section 0).
 6. **Show and approve** (mandatory, always last): save, open the desktop app, stop and wait for the
    user's explicit acceptance (section 8).
 7. **Export / handoff** (STEP, STL, 3MF) only after acceptance, unless the user asked for it up
@@ -137,11 +170,19 @@ sketch sits at sketch y = **-z**. A hole sketch must be on the face the hole sta
 | `solid.pattern.rectangular` | `features:[names], dir1, count1, spacing1` (+`dir2,count2,spacing2`); expressions/params ok |
 | `solid.pattern.circular` | `features, axis ("Z"|{origin,dir}), count, angle?` |
 | `solid.mirror` | `features:[names]` or `bodies:[names]`, `plane` XY/XZ/YZ or `{origin,normal}`, `combine?`; cannot mirror/pattern a pattern/mirror feature |
-| `solid.loft` | `sections:[{sketch,...}]`, `rails?` ; sweep, draft, split, boolean (`list_commands` filter) |
-| `parameters.add` / `parameters.change` | `name, expression, unit, comment`; one change: `set_parameter`; many: one `batch` of `parameters.change` (`coalesce_parameters:true`) |
+| `solid.loft` | `sections:[{sketch,...}]`, `rails?` ; sweep, draft, boolean: `find_commands` |
+| `solid.split_body` | `body` + `plane` (XY/XZ/YZ, plane name, `{origin,normal}`) or `tool:{body,point}` or `sketch`+`line`/`curves`; for splitting a part into bed-sized pieces |
+| `solid.rib` | `sketch`, `curves` (open curves), `thickness`, `depth?`, `flip?` |
+| `plastic.boss` | `position:[x,y,z]` on a face, `diameter`, `height`, `hole_diameter?`, `hole_depth?`, `draft?`, `fillet?`, `ribs?`, `rib_thickness?`, `rib_length?`: a screw post with pilot hole and gusset ribs in one feature (documented parameters; not exercised here) |
+| `solid.thread` | `face:[x,y,z]` on a cylindrical face (or `faces`), `designation` (e.g. an M-size), `form` (metric default), `length`, `modeled?` (documented parameters; not exercised here) |
+| `solid.finger_joint` | `bodies:[2-32 plates]`, `count` (default 3), `clearance`, `inverted`, `edge_offset`: complementary tabs/slots between intersecting plates (box-joint enclosures) |
+| `solid.cell_grid` | `size`, `web`, `depth`/`through_all`, `shape` (hexagon default), `mode` cut/raised: a vent or lightening pattern in one feature |
+| `parts.fastener` | `family`, `size`, `at`/`point`, `length` or `auto_length`: inserts a standard screw/nut as a part |
+| `body.print_face` / `body.print_faces` | `{body, point}` marks the face a body prints on; `print_faces` reports `all_set` (section 7) |
+| `parameters.add` / `parameters.change` | `name, expression, unit, comment`; one change: batch step `set_parameter`; many: one `batch` of `parameters.change` (`coalesce_parameters:true`) |
 | `body.rename` | `{body, name}` |
 | `file.insert_step` / `file.insert_mesh` | insert into the current design (tool `open` replaces it) |
-| `view.pick` | `{pixels:[[x,y]]}` on a screenshot: body, face, world point |
+| `view.pick` | `{rays:[{origin,dir}]}` answers headless: body, face, point, normal, depth. `{pixels:[[x,y]]}` on a screenshot needs the connected app (documented) |
 
 Worked example (plate with counterbored holes on a parametric pattern) is in the MCP's
 `reference.md`; a compact enclosure recipe is in `references/recipes.md`.
@@ -158,11 +199,15 @@ After each stage:
 3. Positions: asymmetric part, check the COM shift; symmetric/patterned layouts, take a `top`
    screenshot and compare pixel distances against a known size. `measure {items:[...]}` gives
    distances between faces/edges/centres, circle diameters, wall thickness.
-4. `screenshot {"source":"model","view":"iso","width":480,"height":320}` and **look at it**; use
-   `top`/`front` for features inside walls. When bridged, without `source:"model"` you get the
-   whole app window and `view` moves the user's camera; leave `view` out unless asked.
-5. `set_parameter` on a driving parameter to the other end of its range, expect `errors: []`,
-   re-`measure`, then restore.
+4. Look at it: `screenshot {"source":"model","view":"iso","width":480,"height":320}` when the
+   client can call it (it is not in the default tool list, section 0); otherwise save and run
+   `solidcraft-cli snapshot design.sc --out /tmp/shot.png --view iso` (`--view top|front` for
+   features inside walls, `--section z=10` to cut the part open), and **look at the image**. When
+   bridged, `screenshot` without `source:"model"` returns the whole app window and `view` moves the
+   user's camera; leave `view` out unless asked.
+5. Parameter walk: set a driving parameter to the other end of its range (`set_parameter`
+   step), expect `errors: []`, re-`measure`, then restore; or one `inspect.parameter_sweep` /
+   `inspect.parameter_variants` call that keeps nothing.
 6. Check against the spec: every user-stated dimension, wall >= printable minimum, hole sizes
    with clearance, mating features line up. Report the numbers.
 
@@ -177,7 +222,9 @@ Defaults for FDM (state the assumption, adjust to the user's printer/material):
   Make `clearance` a parameter and add it to the mating part's pocket, not the nominal size.
 - **Holes**: printed holes come out ~0.1-0.2 mm small; M3 clearance 3.4 mm (3.2 tight), M4 4.5 mm,
   M5 5.5 mm; heat-set insert holes per the insert's datasheet (M3: about 4.0-4.2 mm, depth + 1 mm).
-  Counterbore/countersink via `solid.hole`. `clearance:"M3"` is available.
+  Counterbore/countersink via `solid.hole`. `clearance:"M3"` is available; per the 0.53.0 reference
+  a counterbore can also take `head:"ISO 4762"` with `clearance` (recess = head size + `head_gap`,
+  default 0.5 mm). Screw posts: `plastic.boss` or a joined cylinder plus pilot hole.
 - **Overhangs**: keep <= 45 deg from vertical without supports; bridges <= 10 mm; use chamfers
   (not fillets) on the bottom edges that face the build plate; teardrop or diamond horizontal
   holes. Orient the flattest large face on Z=0 (Z is up = print direction).
@@ -187,29 +234,52 @@ Defaults for FDM (state the assumption, adjust to the user's printer/material):
 - **Min feature**: text/emboss >= 0.6 mm deep, 1 mm line width; pins >= 3 mm diameter.
 - **Snap-fits / lids**: lip height 1.5-2 mm, 0.2 mm clearance, draft the lead-in.
 - **Machining/CNC**: inside corner radius >= tool radius, pocket depth <= 3x tool diameter, keep
-  tolerances realistic; sheet metal via the sheet commands (`list_commands {filter:"sheet"}`).
+  tolerances realistic; sheet metal via the sheet commands (`find_commands {query:"sheet"}`, and
+  `skill_reference {"skill":"solidcraft-sheetmetal"}`).
 - Put the print-critical numbers in the summary you return (wall, clearance, hole diameters).
 
 ## 7. Save and export
 
-- **Native**: `save {path}` writes `.solidcraft` (container); `.json` path writes plain JSON (git
-  friendly). Without `path` it saves to the design's current file.
-- **Headless save is path-restricted**: the headless MCP may only write to its own folders (an
-  error lists them: `~/.local/share/solidcraft/recovery` and a
-  `/tmp/solidcraft-mcp-<pid>-<hash>` dir; "allow another folder with `--allow-path DIR`"). If the
-  target path is refused: `save` to the allowed temp dir, then `cp` it with Bash to the
-  project/user path. Always report the final absolute path and verify the file exists.
-- **Export** (`export {path, bodies?, format?}`): `.step/.stp` for CAD/CNC, `.stl` (binary) or
-  `.stla` (ASCII), `.3mf` for printing (`3mf-tagged` keeps names), `.obj`, `.urdf` (assemblies with
-  joints). The same path restriction applies; the same copy workaround works. Export only after
-  acceptance unless asked up front; pick units mm; export one body per file for multi-part prints
-  (`bodies:["Base"]`).
-- Import: `open {path}` (.solidcraft, .step/.stp, .3mf/.stl/.obj/.glb/.gltf; `up:"y"` for Y-up
-  STEP) replaces the design. Insert into the current one with `file.insert_step` /
-  `file.insert_mesh`.
-- CLI (no MCP needed): `solidcraft-cli run script.json --out part.step`, `solidcraft-cli snapshot
-  design.solidcraft --out shot.png --view iso`, `solidcraft-cli script design.solidcraft` (design
-  history as a replayable command script).
+- **Native**: `save {path}` (batch step) or `call_command file.save_as {path}` writes a `.sc` design
+  container (a ZIP; the default for new designs in 0.53.0). A `.json` path (or `format:"json"`)
+  writes plain JSON (git friendly). `.solidcraft` files from earlier releases still open and keep
+  their name on Save; do not create new ones. Without `path` it saves to the design's current file.
+  Overwriting leaves `<name>.bak` (observed with `.sc`). A file changed by another program since
+  it was opened is refused unless `overwrite:true`.
+- **Path rules** (observed error and documented rules): the server only reads and writes inside
+  its folders: the folder of the design open or last opened/saved (inside `$HOME` or the temp
+  folder, not hidden), SolidCraft's recovery folder `~/.local/share/solidcraft/recovery`, the
+  server's scratch folder `/tmp/solidcraft-mcp-<pid>-<hash>`, and each `--allow-path DIR` (the
+  folder must exist). Anything else fails with `outside the folders this agent may use`. Options:
+  `--allow-path DIR` (repeatable), `--require-allow-path`, `--allow-any-path`; they are part of the
+  MCP server's args in the client configuration. A refusal is a permission decision, not an
+  obstacle: do not route around it (not through the app's control port, not by copying the
+  scratch file elsewhere on your own). Save inside an allowed folder (the scratch folder named in
+  the error is one), tell the user its absolute path, and ask them either to add `--allow-path
+  <their folder>` and restart the client, or to say explicitly that you may copy the file to the
+  path they want. A folder does not become allowed because you name it. Always report the final
+  absolute path and verify the file exists.
+- **Export** (`export {path, bodies?, format?, quality?, chord?}`, or `call_command file.export`):
+  `.step/.stp` for CAD/CNC, `.iges`, `.stl` (binary) or `.stla` (ASCII), `.3mf` for printing
+  (`3mf-tagged` keeps names), `.obj`, `.glb`, OpenUSD (`.usd*`), `.3dm`, `.urdf`/`mjcf`/`sdf`
+  (assemblies with joints). `quality` standard/fine/finest or one `chord` in mm for meshes. The
+  same path rules apply. Export only after acceptance unless asked up front; export one body per
+  file for multi-part prints (`bodies:["Base"]`).
+- **3D printing orientation**: a body exports as it lies in the model. For each body to print:
+  `body.print_face {body, point}` on its flat printing face, `body.print_faces` must say
+  `all_set: true`, then export STL/3MF with `lay_on_print_faces:true`; the reply's `print_faces`
+  lists the bodies laid on Z=0. (Exercised: `call_command file.export {path:"x.3mf",
+  lay_on_print_faces:true}` returned `print_faces:["Body1"]`; the `export` tool's schema has the same
+  field.)
+- Import: `open {path}` / `call_command doc.open` takes `.sc` (and `.solidcraft`), `.step/.stp`,
+  `.iges`, `.3mf/.stl/.obj/.glb/.gltf`, OpenUSD, KiCad boards; `up:"y"` for Y-up STEP. It replaces
+  the design. Insert into the current one with `file.insert_step` / `file.insert_mesh`.
+- CLI (no MCP needed; separate from the MCP grants, so use it for work the user asked for, in a
+  scratch directory, not to get around a refused MCP path): `solidcraft-cli run script.json --out
+  part.step`, `solidcraft-cli snapshot design.sc --out shot.png --view iso`, `solidcraft-cli
+  script design.sc` (design history as a replayable command script), `solidcraft-cli run
+  script.json --param NAME=EXPR` (script as a template). A failing timeline feature fails the run
+  and writes nothing.
 
 ## 8. Show and approve (mandatory final phase)
 
@@ -217,20 +287,25 @@ Every design ends here, after the verify loop. A headless session has no window:
 see the part until you save it and open the real app on it.
 
 1. **Save** the design to the project directory, or the path the user named, as
-   `<descriptive-name>.solidcraft` (e.g. `esp32-case.solidcraft`). If `save` refuses the path (see
-   section 7), save to the allowed temp dir and `cp` it there. Note the full absolute path and
-   confirm the file exists.
+   `<descriptive-name>.sc` (e.g. `esp32-case.sc`). If `save` refuses the path (see section 7),
+   follow the path rules there: save to an allowed folder and ask the user about `--allow-path`.
+   Note the full absolute path and confirm the file exists.
 2. **Open SolidCraft on that file**, detached so it does not block:
-   `setsid solidcraft /abs/path/part.solidcraft >/dev/null 2>&1 &`
-   (verified: `solidcraft [--control PORT] [--sample] [--crash-log] [--safe-mode] [design.solidcraft |
-   part.step]` is the desktop app, `/usr/bin/solidcraft`; desktop id
-   `ai.storyteller.solidcraft.desktop`; MIME `application/x-solidcraft`, extension `.solidcraft`
-   (legacy `.solvecraft`), so `setsid xdg-open /abs/path/part.solidcraft >/dev/null 2>&1 &` also
-   works). The app then listens on a local control port (127.0.0.1; set it with `--control PORT`). The MCP
-   bridges to the app only if it was running when the MCP server started, or if the session has no
-   features yet; a headless session that already has work stays headless, so the saved file is
-   what the user sees. If the server is already `Backend: connected to the SolidCraft app`, the
-   user is already watching: save, and don't launch a second copy.
+   `setsid solidcraft /abs/path/part.sc >/dev/null 2>&1 &`
+   (from `solidcraft --help` and the packaged desktop file, launch not exercised here:
+   `solidcraft [--control PORT] [--sample] [--new-instance] [--read-only] [--view
+   model|sketch|sheet|render|animation] [design.sc | part.step]` is the desktop app,
+   `/usr/bin/solidcraft`; desktop id `io.tangencylabs.solidcraft` (it was
+   `ai.storyteller.solidcraft` before 0.53.0); MIME `application/x-solidcraft` with glob `*.sc`
+   plus legacy `*.solidcraft`, so `setsid xdg-open /abs/path/part.sc >/dev/null 2>&1 &` also
+   works). The app's MCP control channel is **off for a new install**: it listens (127.0.0.1,
+   default 27878) only when Preferences > Assistant > Agents through MCP > "Let AI agents connect"
+   is on, or when started with `--control PORT` (documented). `solidcraft-cli mcp` with no flags
+   bridges to a running app and otherwise starts headless; per the docs a headless session upgrades
+   to the app on the next call only while the design has no work yet. A headless session that
+   already has work stays headless, so the saved file is what the user sees. If the server is
+   already `Backend: connected to the SolidCraft app`, the user is already watching: save, and
+   don't launch a second copy.
 3. **Stop and ask.** Give the user the full file path, the key dimensions (envelope, wall, hole
    sizes, volume/mass) and ask them to accept or describe changes. Never continue on your own: no
    STEP/STL/3MF export or handoff before explicit acceptance (unless the user asked for the
@@ -248,7 +323,7 @@ see the part until you save it and open the real app on it.
 
 ## 9. Top gotchas (more in `references/gotchas.md`)
 
-- Never unfiltered `list_commands`; never `body_topology` just to check positions (use `measure`).
+- Never unfiltered `list_commands`/broad `find_commands`; never `body_topology` just to check positions (use `measure`).
 - A `still running:` error was not cancelled: use `pending`, never resend.
 - `rectangle.center` corners join 3 lines: `sketch.fillet {point}` fails; use `{a,b,radius}` or 3D
   `solid.fillet`.
@@ -257,7 +332,7 @@ see the part until you save it and open the real app on it.
 - `solid.extrude` takes **every** region by default; select with `profiles:[{point:[x,y]}]`.
 - Always pass `operation` on `solid.cylinder`/`solid.box` cuts; cuts that miss report success.
 - XZ sketch y is **-Z**; a hole drills from the face nearest the sketch.
-- Headless `save`/`export` are path-restricted; copy from the allowed temp dir.
+- `save`/`export` are path-restricted (`--allow-path`): on a refusal ask the user, don't work around it.
 - Fillet before shell; shell fails on fillets between curved faces; mirror/pattern of a mirror or
   pattern feature is refused (pattern the original, or mirror `bodies`).
 - Expression dimensions must stay > 0 over the parameter's allowed range; a plain number never

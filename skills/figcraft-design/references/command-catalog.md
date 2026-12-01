@@ -1,8 +1,8 @@
 # FigCraft command catalog (curated)
 
-Command ids and params below were read from `list_commands` on the installed `figcraft` MCP server
-(October 2026). The server is the source of truth: if a call fails with "invalid parameters", run
-`list_commands {filter:"<id>"}` and follow its param doc. `*` = undoable. Run with
+Command ids and params below were read from `list_commands` on `figcraft` v0.19.0 (headless `figcraft-cli mcp`,
+670 commands; the October 2026 baseline was older). The server is the source of truth: if a call fails with
+"invalid parameters", run `list_commands {filter:"<id>"}` and follow its param doc. `*` = undoable. Run with
 `run_command {command, params}` or as steps of `batch`.
 
 ## Contents
@@ -23,18 +23,22 @@ Command ids and params below were read from `list_commands` on the installed `fi
 
 | Tool | Use |
 |---|---|
-| `create_node {type, x, y, width, height, parent, index, name, text, path, props}` | frame, rectangle, ellipse, polygon, star, line, arrow, text, vector, section, component, slice. Returns `{id, node}`. Text hugs unless `width` is set (then it wraps). |
-| `set_properties {ids, props}` | `node.set` on layers; returns updated layers. |
-| `get_node {id, depth, offset?, maxBytes?}` | One subtree as JSON. |
-| `inspect_document {depth, allPages, maxBytes}` | Whole document: tree, styles, selection, history. Truncates on big files. |
+| `create_node {type, x, y, width, height, parent, index, name, text, path, props, children?, fields?, outline?}` | frame, rectangle, ellipse, polygon, star, line, arrow, text, vector, section, component, slice. Returns `{id, node}` (and `children` ids when `children` nested layers were given). Text hugs unless `width` is set (then it wraps). |
+| `set_properties {ids, props, fields?, outline?}` | `node.set` on layers; returns updated layers. |
+| `get_node {id, depth, offset?, maxBytes?, fields?, outline?}` | One subtree as JSON; `fields` (exact top-level keys) or `outline:true` shrink it. |
+| `inspect_document {depth, allPages, maxBytes, fields?, outline?}` | Whole document: tree, styles, selection, history. Truncates on big files. |
+| `design_context {ids?, scope?, depth?, maxNodes?, maxBytes?}` | One read for building code: per layer `explicit`/`derived`/`unsupported`, `tokens`, `code` for connected instances, plus variables, styles, components, fonts, assets, `missing`. |
 | `screenshot {ids?, scale?, maxSize?, window?}` | PNG of layers or the page (default max side 1600). |
-| `batch {commands, label}` | One undo step, all-or-nothing; `{"$step": n}` = id of step n's result, `{"$step": n, "field": "ids/0"}` other fields. |
+| `batch {commands:[{command, params, as?}], label?, onError?}` | One undo step; `abort` (default) rolls back everything, `continue` only the failed step. `{"$ref":"name"}` (step named with `as`) or `{"$step": n}` = id of that step's result; add `"field":"ids/0"` for another part. |
 | `run_command {command, params}` / `list_commands {filter}` | Any command / discovery. |
-| `export {ids, format, scale\|size, path?}` | png, jpg, svg, webp, pdf (and more); without `path` returns data inline. |
+| `export {ids, format, scale\|size, path?}` | png, jpg, svg, webp, pdf, xml (Android vector drawable) and `fig` (experimental); without `path` returns data inline. |
+| `export_assets {ids?, dir?, dryRun?}` | Images (original bytes) and vectors written to `dir` named by content hash; `adjustments` lists what code must apply; `dryRun` lists only. |
+| `compare_design {image, id?, density?, tolerance?}` | Compare a capture of the built page with a frame; layers that differ, largest first. |
+| `component_mappings {ids?, unmapped?, root?}` / `sync_mappings {direction: import\|export, path?}` | Code components mapped to design components; load or write `figcraft.connect.json`. |
 | `select {ids}`, `undo`, `redo` | Selection and history. |
-| `open_file {path}` / `save_file {path?}` | `.figcraft`, `.fig` (best effort), `.sketch`, `.svg`, images, REST JSON. |
+| `open_file {path, variables?, reload?}` / `save_file {path?}` | `.figcraft`, `.fig`/`.jam` (best effort), `.sketch`, `.svg`, images, REST JSON; a file already open returns its `index`. |
 | `type_text {text, id?}` | Replace a text layer's contents (also inside instances = override). |
-| `pointer`, `key`, `inspect_ui` | Gestures, shortcuts, app/tool state (mostly for attached sessions). |
+| `pointer`, `key`, `inspect_ui`, `wait_for_changes {after?, timeoutMs?}` | Gestures, shortcuts, app/tool state, comment events (attached sessions; headless returns at once). |
 
 ## Pages and frames
 
@@ -126,7 +130,8 @@ Commands:
   `variable.duplicate*`, `variable.list`.
 - `variable.export {collections?, format? json|css, path?}`: CSS puts the default mode on `:root`
   and other modes on `[data-<collection>="<mode>"]`; `color/primary` → `--color-primary`.
-  (Repo docs also mention `format: "tailwind"`; the tested build rejects it.)
+  (v0.19.0 also exports `format: "tailwind"`: a Tailwind v4 stylesheet, default mode in `@theme static`, other
+  modes on `[data-<collection>="<mode>"]`; older builds rejected it.)
 - `variable.import* {variables}` (JSON as `variable.export` writes it, object/text/path).
 
 ## Components and instances
@@ -185,10 +190,10 @@ Commands:
 
 ## Dev Mode, inspect, code
 
-- `inspect.code {id?, language? css|html|react|leptos|swiftui|compose, unit? px|rem,
-  rootFontSize?}` → `{code, language, connected}`. React output = TSX + a CSS file with token
-  vars and `data-*` variant rules. (Repo docs list `tailwind`, `vue`, `arkui` too: check the
-  installed build.)
+- `inspect.code {id?, language? css|html|react|leptos|vue|tailwind|swiftui|compose|arkui|flutter|uno|raw,
+  unit? px|rem, rootFontSize?, mobile?}` → `{code, language, connected}` (default `css`; `raw` is a component's
+  code connect template as written). React output = TSX + a CSS file with token vars and `data-*` variant
+  rules; `tailwind` = React with Tailwind v4 utilities (verified on v0.19.0; check older builds).
 - `inspect.componentCode {id?, language?}` → props, definition, usage, `connected`.
 - `inspect.properties {id?, colorFormat?}` → layout, auto layout, typography, fills, strokes,
   effects with style and variable names.
@@ -199,6 +204,11 @@ Commands:
 - `annotation.add* {id?, label?, properties?, category?}`, `annotation.list`, `annotation.edit*`,
   `annotation.remove*`; `devResource.add {id?, url, name?}`; `devMode.addMeasurement`.
 - `dev.compare {id?, version?}`: what changed since "ready for dev".
+- `design.audit {scope?, ids?, rules?, minSeverity?, preset?, modes?}` → `{score, counts, byRule, findings}`;
+  `design.fix {scope?, ids?, rules?, dryRun?}` (one undo step); `design.assert {failOn?, minScore?}` (errors
+  when the gate fails); `design.configure {preset?, grid?, radii?, brand?, disabled?, reset?}`;
+  `design.rules`. Presets `recommended|strict|accessibility`.
+- Comments: `comment.list {filter?, page?}`, plus the comment commands in `list_commands {filter:"comment"}`.
 
 ## Export and files
 

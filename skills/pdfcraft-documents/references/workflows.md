@@ -4,12 +4,14 @@ Paths below are examples. `<orig>` is never modified.
 
 ## A. Redact sensitive content (apply + verify)
 1. `doc_open {path:<orig>}` -> doc; `doc_info`; `render_preview` pages. Text empty? OCR first (recipe E).
-2. Marks (any mix): `redact_mark {doc, words:["Mario Rossi","4711"], overlay:"REDACTED"}`,
-   `{pattern:"email"}`, `{pattern:"phone"}`, `{rect:[x0,y0,x1,y1], page}` for images/scans,
-   `{whole_pages:true, pages:[3]}`. Use `find`/`words` for every spelling variant (names, initials, IDs,
-   case). Marks show up in `doc_audit_redactions` as `unapplied-mark` until applied.
+2. Marks, **one selector per `redact_mark` call** (repeat the call for each): `redact_mark {doc, words:["Mario Rossi","4711"],
+   overlay:"REDACTED"}`, `{pattern:"email"}`, `{pattern:"phone"}`, `{pattern:"iban"}`, `{regex:"\\b\\d{16}\\b", validate:"luhn"}`,
+   `{rect:[x0,y0,x1,y1], page}` for images/scans, `{whole_pages:true, pages:[3]}`. Use `find`/`words` for every spelling
+   variant (names, initials, IDs, case). Marks show up in `doc_audit_redactions` as `unapplied-mark` until applied.
 3. Review: `render_preview` (marks visible) and confirm each mark with the user if scope is unclear.
-4. `redact_apply {doc}` (fails if anything readable remains).
+4. `redact_apply {doc}` (fails if anything readable remains). Read the result: `still_holding` counts bookmarks, attachments,
+   comments and XMP that still hold the removed text (`doc_remove_hidden` clears them); `save_as` is the suggested
+   `<name>_Redacted.pdf` name.
 5. Metadata/hidden: `doc_hidden_info`; `doc_remove_hidden {categories:[metadata, comments, attachments, hidden-text,
    private-data]}` when the user wants a clean file; check Title/Author for the redacted names (`doc_set_info`).
 6. `doc_save {doc, path:"<dir>/<name>-redacted.pdf"}` (new file).
@@ -26,7 +28,8 @@ Build a form: `form_add_field {type, page, rect, name, options}` per field (`for
 `form_tab_order`, then `form_fields` to verify; `doc_create {from:"blank"}` + `page_add_text` for labels.
 
 ## C. Merge, split, reorder
-- Merge: `doc_combine {paths:[a,b,c], pages:[null,"1-2",null], out:"<dir>/merged.pdf"}`; then `doc_open` it,
+- Merge: `doc_combine {paths:[a,b,c], pages:[null,"1-2",null], out:"<dir>/merged.pdf"}` (images, .txt and, with LibreOffice installed,
+  Office files may be listed too); then `doc_open` it,
   `bookmark_list`, `doc_info`, render a few pages; optional `doc_header_footer {footer_center:"<<Page 1 of n>>"}`.
 - Split: `doc_split {doc, every:10, out_dir}` or `{before:[5,9]}` or `{bookmarks:true}`; extract: `page_extract {pages, out}`.
 - Reorder/delete/rotate in memory (`page_move`, `page_delete`, `page_rotate`), check by rendering thumbnails, save as new file.
@@ -43,9 +46,11 @@ Build a form: `form_add_field {type, page, rect, name, options}` per field (`for
 Only sign when the user asked and supplied/approved the identity.
 
 ## E. OCR a scan
-`ocr_status` -> `ocr_recognize {doc, pages?, dpi:300}` -> `text_find` known words, `text_extract` sample pages, compare
-numbers against the image (`render_preview`) -> `doc_save` new file. For phone photos: `page_enhance_camera` first.
-Folders: `ocr_recognize_files` or `doc_batch {steps:["ocr","optimize"], out_dir}`.
+`ocr_status` (engines, language `en`) -> `ocr_recognize {doc, pages?, dpi:300}` -> `text_find` known words, `text_extract` sample pages,
+compare numbers against the image (`render_preview`) -> `doc_save` new file. To review before applying: `ocr_words {doc,
+retain_review:true}` (confidence bands, `suspects`) -> `ocr_review_apply {doc, review, corrections}`. For a visible-text copy:
+`ocr_recognize {output_mode:"editable", out:"<new file>"}`. For phone photos: `page_enhance_camera` first; for flat scans
+`page_enhance_scan`. Folders: `ocr_recognize_files` or `doc_batch {steps:["ocr","optimize"], out_dir}`.
 
 ## F. Compare two versions
 `doc_open` old (id A) and new (id B) -> `doc_compare {doc:B, other:A, visual:true}` -> summarise replaced/inserted/deleted per
@@ -74,3 +79,7 @@ with the password to verify. Unprotect only for files the user may unlock: `doc_
 ## K. Add content to a page
 `page_add_text {page, text, at:[72,72], width:300, size:12}`; `page_add_image {page, path, rect}`; watermark
 `doc_watermark {text:"DRAFT", opacity:0.15, rotation:45}`; Bates numbering via `doc_header_footer`.
+
+## L. Bookmarks from headings
+`bookmark_from_structure` (tagged PDFs) or `text_styles` -> `bookmark_from_text_styles {levels}`. v0.23.1 only: `bookmark_suggest {doc}`
+returns a proposed tree (`source: structure|layout`, `truncated`) for review, then `bookmark_import {doc, bookmarks, replace?}`.

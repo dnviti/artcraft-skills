@@ -25,6 +25,18 @@ candidates and let the user pick. The user's explicit choice of voice or engine 
 - Ready-to-adapt scripts (hardware check, chunker, each engine, concatenate and resample): `references/scripts.md`
 - Source URLs and what is verified: `references/sources.md`
 
+The SoundCraft side was re-checked against **SoundCraft 0.21.0** (installed RPM `soundcraft-0.21.0-1`;
+release notes <https://github.com/storytold/soundcraft/releases/tag/v0.21.0>) in a scratch folder with
+generated tones, never a TTS engine. The engine facts (Kokoro, Piper, ElevenLabs, Google, Polly) were
+not re-tested in this pass and keep the dates and "unverified" marks in `references/providers.md`.
+
+If no `mcp__soundcraft__*` tools are exposed but the aggregated ArtCraft server (`craft-ai-mcp`) is, use
+its tools with `app` set to the id `craft_list_apps` gives for SoundCraft (`craft_find_tools {app,
+query}`, `craft_describe_tool {app, tool}`, `craft_call_tool {app, tool, arguments}`), as described in
+`soundcraft-audio` section 0; if it says AI agents are off, ask the user to enable ArtCraft Launcher >
+Settings > AI agents > Let AI agents use Craft apps, never change it yourself, and save before long
+calls (`timeoutSeconds` is an optional deadline, default 600 s: past it the app's server is stopped). Not exercised here (listing unavailable with AI agents off).
+
 ## 0. Ground rules
 
 - **Ask before choosing the engine** (section 1) unless the user already named one, and only then show
@@ -37,9 +49,12 @@ candidates and let the user pick. The user's explicit choice of voice or engine 
   (and where it stores data, see providers.md) before the first request.
 - **Secrets** (section 2.3): environment variables only; never in project files, never in chat, never
   printed, never committed.
-- **Work folder**: ask the user for one (e.g. `~/Audio/<project>-tts/`). It must lie inside SoundCraft's
-  `--automation-read-root` (and the write root for bounces and the session; see `soundcraft-audio`,
-  "File access and sessions"). Generated audio, scripts and chunks live there. **Venvs and model caches
+- **Work folder**: ask the user for one (e.g. `~/Audio/<project>-tts/`). If the SoundCraft MCP was
+  registered with `--automation-read-root` / `--automation-write-root`, it must lie inside both
+  (reads need a read root, bounces and the session a write root; with only one kind the other is
+  refused; see `soundcraft-audio`, "File access and sessions"). If a path is rejected, that is the
+  user's permission setting: ask them to add the roots, do not work around it. Generated audio, scripts and
+  chunks live there. **Venvs and model caches
   never go inside a git repository** (`git -C DIR rev-parse 2>/dev/null` prints nothing); if the work
   folder is in one, put them in a folder outside it. Deliverables go wherever the user names.
 - **Never record from a microphone.** This skill only synthesises.
@@ -182,9 +197,13 @@ quota; providers.md) and say that prices must be checked on the pricing page.
 Load the `soundcraft-audio` skill and follow it; the TTS-specific parts are:
 
 1. **Session**: `new_session {name, sample_rate:48000}` (or `execute session.new {name, sample_rate:48000,
-   bit_depth:24}`), then `import_audio {path:"WORKDIR/narration-48k.wav", track:"Voice"}` (or
-   `file.import_audio {paths:[...], new_tracks:true}` for separate chunks). Paths must be inside the
-   read root (`soundcraft-audio`, "File access and sessions").
+   bit_depth:24}`), then `import_audio {path:"WORKDIR/narration-48k.wav"}`: with no `track` it makes a
+   new track named after the file (rename with `track.rename`). A named `track` must already exist
+   (`track.new {kind:"audio", name:"Voice", format:"mono"}` first), else the call fails with `no track
+   named Voice` (observed 0.21.0). For separate chunks use `file.import_audio {paths:[...],
+   new_tracks:true}`. MP3 chunks (ElevenLabs, Polly) import directly, and a 24 kHz chunk is brought
+   to the session rate (a 2 s 24 kHz mono WAV became 96000 frames in a 48 kHz session). Paths must be
+   inside the read root when roots are set (`soundcraft-audio`, "File access and sessions").
 2. **Edit** (`soundcraft-audio`, "Craft know-how", Editing): tighten or lengthen pauses where the pacing is wrong,
    `edit.strip_silence_preview` before any `edit.strip_silence`, head and tail fades, short fades on
    every cut.

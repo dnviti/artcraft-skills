@@ -5,7 +5,8 @@ Facts were collected from the providers' documentation and package indexes on 20
 or a real run; prices and quotas change, so re-check them on the pricing pages before quoting a cost.
 Sizes marked "approx." are estimates: measure with `du -sh` after installing and report the real figure.
 
-Everything below goes into the user-chosen work folder (`WORKDIR`, inside SoundCraft's read root),
+Everything below goes into the user-chosen work folder (`WORKDIR`, inside SoundCraft's read root when
+the MCP has roots),
 except system packages and the Hugging Face cache. Venvs and model caches never go inside a git repo.
 
 ## Common checks (read-only)

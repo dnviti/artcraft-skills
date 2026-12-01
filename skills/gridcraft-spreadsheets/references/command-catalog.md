@@ -1,15 +1,15 @@
-# GridCraft command catalog (selected; verified against GridCraft 0.12.1, 353 commands)
+# GridCraft command catalog (selected; verified against GridCraft 0.20.0, 391 commands, `gridcraft-cli commands --json`)
 
 Run via `execute_command {command, params}`. Find more with `list_commands {search:"x"}`. `range?`
 omitted means the current selection. Colors `"#RRGGBB"`.
 
 ## File
-- `file.new {sample?: budget|sales|grades}`; `file.open {path, password?, csvAsText?}`
+- `file.new {sample?: budget|sales|grades}`; `file.open {path, password?, modifyPassword?, readOnly?, csvAsText?}`
 - `file.save {path?}` / `file.saveAs {path}`: .xlsx (default), .csv, .tsv, .json, .html, .pdf (active sheet)
-- `file.exportPdf {path?, sheets?: active|all, range?, fitToPage?}` -> {pages, bytes, path}
+- `file.exportPdf {path?, sheets?: active|all, range?, fitToPage?}` -> {pages, bytes, path}, or {pages, bytes, base64} when `path` is omitted
 - `file.printPreview {page?, sheets?, range?, fitToPage?}` -> page list (paper, scale, ranges)
-- `file.exportCsv {path, sheet?}`, `file.exportHtml {path}`, `file.properties {title, author, ...}`
-- `file.close {force?}`; `document.inspect`
+- `file.exportCsv {path, sheet?, values?}` (`values:true` writes raw full-precision values, ISO dates, TRUE/FALSE instead of the displayed text), `file.exportHtml {path}`, `file.properties {title, author, ...}`
+- `file.close {force?, document?}` (closes the active window; `document:true` the workbook and all its windows); `document.inspect`
 
 ## Entering / reading
 - `cell.set {cell, input, sheet?, array?}`; `cell.get {cell}`
@@ -17,7 +17,7 @@ omitted means the current selection. Colors `"#RRGGBB"`.
 - `sheet.read {range?, sheet?, formulas?, formatted?}`
 - `edit.fillDown/Right/Up/Left`, `edit.fillSeries {range, direction, type: linear|growth|date|autofill, step, stop, dateUnit}`,
   `edit.autoFill {source, target, mode}`, `edit.flashFill`
-- `edit.find {what, matchCase, wholeCell, lookIn, all, within}`, `edit.replace {what, with, all, within}`
+- `edit.find {what, matchCase, wholeCell, lookIn, all, within}`, `edit.replace {what, with, all, within}` -> {replaced, skipped?}
 - `edit.goToSpecial {kind: blanks|formulas|errors|constants|...}`
 - `formulas.convertToNumber {range}`: text numbers -> numbers
 
@@ -52,7 +52,7 @@ horizontalAlign/wrapText/borders in one call; borders accept a preset or `{prese
 - `insert.table {range, header, style:"TableStyleMedium2", name}` (or tool `create_table`)
 - `table.rename/style/totalRow/totalFunction {column, function}/bandedRows/resize/convertToRange/removeDuplicates`
 - `data.sort {range, header, keys:[{column,order,by?}]}` (tool `sort_range`)
-- `data.filterBy {column, values|custom|top|blanks}` (tool `filter`), `data.clearFilter`, `data.reapply`
+- `data.filterBy {column, values|custom|top|blanks|aboveAverage, clear}` (tool `filter`), `data.clearFilter`, `data.reapply`
 - `data.removeDuplicates {range, columns, header}`, `data.textToColumns {delimiters, destination}`
 - `data.subtotal {groupBy, function, columns}`, `data.group/ungroup/showLevels`, `data.advancedFilter`,
   `data.consolidate {sources, function}`, `insert.slicer {table, column}`
@@ -71,14 +71,15 @@ xTitle, yTitle, at, width, height}`, `chart.changeType`, `chart.changeColors {pa
 `chart.addElement {element: title|legend|dataLabels|gridlines|axisTitles|smooth|trendline}`,
 `chart.selectData {range, byRows, categories}`, `chart.switchRowColumn`, `chart.move {sheet, at}`,
 `chart.formatSelection {series, color}`, `chart.delete`, `insert.chartRecommendations {range}`.
-`insert.picture {path, at, width, height, alt}`, `insert.shape`, `insert.textBox`, `insert.link`.
+`insert.picture {path, at, width, height, alt}`, `insert.shape`, `insert.textBox`, `insert.link`,
+`insert.wordArt {text, style: Classic|Midnight|Sunrise|Lagoon|Ember|..., at, width, height, fontSize, fill, outline, shadow}` -> {shape} (new in 0.20.0) and `wordArt.set {id, ...}`.
 
 ## Pivots
 `insert.pivotTable {source, destination:"new"|"Sheet1!H3", name, rows, columns, values:[{field,func,name}],
 filters, replace}`, `insert.recommendedPivotTables {apply}`, `pivot.list`, `pivot.fields`, `pivot.addField {field,
-area, func}`, `pivot.removeField`, `pivot.moveField`, `pivot.valueSettings {field, func, showAs}`, `pivot.filter`,
+area, func: sum|count|average|max|min|product|countNumbers|distinctCount|stdDev|stdDevP|var|varP}`, `pivot.removeField`, `pivot.moveField`, `pivot.valueSettings {field, func, showAs}`, `pivot.filter`,
 `pivot.sort`, `pivot.group {field, by: years|quarters|months|days}`, `pivot.layout`, `pivot.style`, `pivot.refresh`,
-`data.refreshAll`, `pivot.calculatedField`, `insert.pivotChart`, `pivot.delete`.
+`data.refreshAll`, `pivot.calculatedField`, `insert.pivotChart`, `pivot.delete`; formula `GETPIVOTDATA(data_field, pivot_table, [field, item]...)` (0.20.0).
 
 ## What-if / analysis
 `data.goalSeek {set, to, changing}`, `data.solver {objective, goal, variables, constraints...}`,
@@ -92,5 +93,6 @@ area, func}`, `pivot.removeField`, `pivot.moveField`, `pivot.valueSettings {fiel
 `view.freezeTopRow`, `view.freezeFirstColumn`, `view.freezePanes {cell}`, `view.gridlines {on}`, `view.zoom`.
 
 ## Scripts
-`automate.newScript {name, commands:[{command, params}]}`, `automate.runScript {name}`. Scripts inside a file
-opened from disk are blocked until trusted.
+`automate.newScript {name, commands:[{command, params}]}`, `automate.runScript {name, trusted?}` (`trusted:true` runs a script
+from an untrusted workbook once; it still refuses steps that reach outside the workbook: `file.*`, `link.*`, any `path`). Scripts inside a file
+opened from disk are blocked until trusted (`automate.trustScripts`); do not trust unasked.

@@ -22,9 +22,17 @@ and how to hand the result to the user.
 - Sampled instruments: routes, library catalogue, download safety, manifest, credits: `references/sample-libraries.md`
 - Sources and licences: `references/sources.md`
 
+Written against **SoundCraft 0.21.0** (locally installed RPM `soundcraft-0.21.0-1`, site
+<https://getartcraft.com/apps/soundcraft>; release notes
+<https://github.com/storytold/soundcraft/releases/tag/v0.21.0>). Tool schemas, command parameters and
+replies below were read from that build's `soundcraft-cli mcp` (`tools/list`, `list_commands`,
+`engine.plugins`, `--help`) and exercised in disposable sessions inside a scratch folder; items taken
+only from the release notes are marked "release notes". Nothing here needed audio output or credentials.
+
 ## 0. Ground rules for the tools
 
-MCP tools (`mcp__soundcraft__<tool>`): `list_commands {filter}`, `execute {command, params}`,
+MCP tools (`mcp__soundcraft__<tool>`; `tools/list` shows all 17 and there is no hidden extended set,
+observed 0.21.0): `list_commands {filter}`, `execute {command, params}`,
 `batch {calls:[{command,params}], keep_going}` (up to 1000, stops at first error), `inspect_session
 {detail:"summary"|"full"}`, `new_session {name, sample_rate, template:"blank"|"demo"}`, `open_session
 {path}`, `save_session {path, replace}`, `import_audio {path, track, at}`, `bounce_mix {path, format,
@@ -33,7 +41,17 @@ bit_depth, start, end, normalize}`, `parity`, and **APP_ONLY** tools (`screensho
 (`soundcraft --control 0` + `soundcraft-cli mcp --connect PORT`); headless they fail. All tools are
 deferred: load schemas with ToolSearch (`+soundcraft`, max_results 30) before calling them.
 
-- **Discover before guessing.** ~480 commands. `list_commands {filter:"mix."}` (or `"edit."`, `"track."`,
+If no `mcp__soundcraft__*` tools are exposed but the aggregated ArtCraft server (`craft-ai-mcp`) is, use
+its tools with `app` set to the id `craft_list_apps` gives for SoundCraft: `craft_find_tools {app,
+query}` (always scope to the app), `craft_describe_tool {app, tool}`, `craft_call_tool {app, tool,
+arguments}`, and expect the app's own tool names and arguments (`execute`, `bounce_mix`, ...). If
+`craft_list_apps` says AI agents are off, ask the user to enable ArtCraft Launcher > Settings > AI
+agents > Let AI agents use Craft apps; never change it yourself. `craft_call_tool` also takes an
+optional `timeoutSeconds` deadline (default 600 s, at most 3600): a call that runs past it stops that app's server and
+loses unsaved headless work, so save first and leave it out unless a long job needs more time. Not
+exercised here: the app listing was unavailable with AI agents off.
+
+- **Discover before guessing.** 485 commands (about 125 KB unfiltered). `list_commands {filter:"mix."}` (or `"edit."`, `"track."`,
   `"clip."`, `"event."`, `"automation."`, `"midi."`, `"file."`) returns id, label, `params` doc, and
   `enabled`/`disabled_reason`. Never call it unfiltered. The `params` doc is authoritative
   (`{tracks?, db: -144..12 | delta_db}`: `?` optional). Plugin ids and parameter ranges:
@@ -53,17 +71,23 @@ deferred: load schemas with ToolSearch (`+soundcraft`, max_results 30) before ca
 
 ## 1. File access and sessions: check this first (critical)
 
-The MCP is typically registered as `soundcraft-cli mcp` with `--automation-read-root DIR` and
-`--automation-write-root DIR` (reads and writes are separate roots; links are followed). Verified behaviour:
+The MCP may be registered as `soundcraft-cli mcp` with `--automation-read-root DIR` and
+`--automation-write-root DIR` (each flag repeatable; links are followed). Observed on 0.21.0:
 
-- Every path a command reads (open, import, presets) or writes (save, bounce, export, track presets) must
-  lie inside a granted root. Outside: `automation path rejected: outside the write root <root>: <path>`.
-  That is a permission wall, not a bug: do not retry the same path. Write into an allowed folder
-  (the project directory, a scratch dir inside a root), then copy with Bash if the user wants it elsewhere; for reads
-  outside the roots copy the file into an allowed folder first. A missing root flag (`mcp` registered
-  without them) means *no* file access at all (only in-memory editing and `new_session`); then use the
-  **CLI route** (below), which has no roots, and tell the user once that granting roots in the MCP
-  server args (`--automation-read-root/--automation-write-root`) is the cleaner fix. Do not edit their config yourself.
+- **Both roots**: every path a command reads (open, import, presets) must lie inside a read root and
+  every path it writes (save, bounce, export, track presets) inside a write root. Outside:
+  `automation path rejected: outside the write root <root>: <path>`.
+- **Only one kind given**: the other kind is refused outright (`automation filesystem access is not
+  granted: read authority is absent: <path>`, likewise `write authority is absent`); a write root
+  does not grant reads of its own files.
+- **No flags at all**: nothing is confined (a save and a bounce to an arbitrary folder worked). Do not
+  assume a wall, but also do not write outside the project folder the user named.
+- A rejection is a permission decision made by whoever registered the server, not a bug and not an
+  obstacle: do not retry the same path and do not route around it (no copying files across with Bash
+  to reach an unreachable location, no switching to another interface to write where the MCP
+  refused). Work inside an allowed folder, give the user its absolute path, and ask them to add the
+  roots in the MCP server args (`--automation-read-root/--automation-write-root`) or to authorise
+  the copy explicitly. Do not edit their config yourself.
 - **Never write into the user's source folders by accident**: imports do not move or change the original
   files (a session references them in place until saved), but `save_session` copies the audio next to the
   session (below).
@@ -76,8 +100,10 @@ the session's audio into an **`Audio Files/` folder beside the session file** (`
 So give each project its own folder: `<project>/<name>.scraft` + `<project>/Audio Files/`. Re-opening
 (`open_session`) reports `missing` sources; fix with the files back in place.
 
-**CLI route (Bash, no roots, deterministic)**: one pipeline per call; good for batch jobs and as a
-fallback.
+**CLI route (Bash, no roots, deterministic)**: standalone `soundcraft-cli` is a separate program that
+does not go through the MCP roots. Use it for batch jobs or conversions the user asked for, with
+scratch output in a scratch directory (and sources the user gave you); it is not a way to bypass a
+path the MCP refused. One pipeline per call:
 
 ```bash
 export SOUNDCRAFT_NO_PREFS=1                         # no prefs/log files in ~/.config
@@ -92,7 +118,9 @@ soundcraft-cli commands | describe ID | plugins                       # discover
 
 `run` prints each command's JSON, then bounces, saves and inspects in that order; `--inspect` is
 needed when you use `--compact`; `--save` over the `--in` file needs `--in-place`. `convert` normalises
-the **peak to -0.1 dBFS** only (not loudness).
+the **peak to -0.1 dBFS** only (not loudness). `convert` reads wav/bwf/rf64, aiff/aifc, flac, mp3/mp2/mp1,
+ogg, opus, m4a/aac, ac3/eac3, caf and the audio of mp4/mov/mkv/webm (`--help`; an `.opus` input was
+converted to WAV in a test) and writes only wav, bwf, aiff/aifc and flac.
 
 ## 2. Workflow
 
@@ -274,7 +302,7 @@ SoundCraft cannot be listened to headless, so verify with numbers and structure:
 - Deliverables: report absolute paths, format, duration, measured LUFS/true peak. For MP3/AAC/Ogg run
   `ffmpeg -i master.wav -codec:a libmp3lame -b:a 192k out.mp3` (podcast speech 96-128 kbps mono is
   common) and verify the result with `ffprobe`.
-- Everything lands inside the write roots; copy to the requested place afterwards if outside.
+- Everything lands inside the write roots (when roots are set); if the user wants it elsewhere, ask.
 
 ## 7. Show and approve (mandatory final phase)
 
@@ -305,16 +333,21 @@ it, so the user cannot judge the work until the session is saved and the real ap
 
 ## 8. Top gotchas
 
-- Roots: reads/writes outside the granted roots are rejected; no roots registered
-  means no file access (use the CLI route).
+- Roots: with roots registered, reads/writes outside them are rejected, and a missing kind (only a
+  write root, or only a read root) refuses the other kind. No roots registered: nothing is confined.
+  On a rejection ask the user; do not work around it.
 - Session ids are not 1..n; use names or ids from `inspect_session`. Track refs given as ids that do not
   exist give "unknown track N".
+- `import_audio {track}` needs an existing track (`no track named X` otherwise); omit `track` to get a new
+  track named after the file, or `track.new {kind:"audio", name}` first (observed 0.21.0).
 - `audiosuite.process` and many `edit.*` need a selection first; `mix.insert` and friends need a track
   (`track` param) and a *free or valid* slot (`slot` 0..9 or a..j); `mix.insert_param` on an empty slot errors.
 - `save_session` writes an `Audio Files/` folder next to the session; saving elsewhere later repeats the copy.
 - `normalize` = peak -0.1 dBFS, not LUFS. Bounce range defaults to the whole session length.
 - Never `transport.record` / arm tracks (microphone). Playback (`transport.play`) is for the app.
-- MP3/AAC/Ogg are import-only; export WAV/AIFF/FLAC and encode with ffmpeg.
+- MP3/AAC/Ogg are import-only; export WAV/AIFF/FLAC and encode with ffmpeg. `bounce_mix` accepts only
+  `format` wav|aiff|flac (others are an error); a `.flac` path picks FLAC, but `format:"wav"` on a
+  `.mp3` path writes WAV data under that name (observed 0.21.0): never name a WAV as mp3.
 - `file.import_video` imports a movie's audio and picture track; video editing is filmcraft-video.
 - CLAP/VST3/AU plugins (`engine.clap_plugins`, `engine.vst3_plugins`) come from the system; ids look like
   `clap:...`; the built-in plugins are enough for most jobs and always available.

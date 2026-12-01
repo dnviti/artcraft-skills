@@ -1,10 +1,15 @@
-# EffectCraft command catalogue (installed build 0.18.0, 735 commands, 307 effects)
+# EffectCraft command catalogue (installed build 0.26.0, 766 commands, 308 effects)
+
+Verified against EffectCraft v0.26.0 (github.com/storytold/effectcraft/releases/tag/v0.26.0 and the 0.19-0.25 release
+notes) and the installed `effectcraft-cli` 0.26.0 (`commands --json`, MCP `tools/list`, `get_state`, `renderQueue.formats`).
 
 Always confirm with `command_list {filter:"<text>"}` (the `params` doc is authoritative; `?` = optional,
-`→` = what it returns). Families by id prefix: layer 122, view 78 (UI), file 61, keys 36, comp 31, edit 27,
-track 22, essential 22, effect 21, renderQueue 20, camera 19, prop 18, mask 17, time 17, roto 14, text 14,
-project 13, help 13 (UI), app 12, footage 12, puppet 10, anim 9, window 9, shape 8, paint 6, face 5,
-objectMatte 5, templates 5, render 4, jobs 3, expr 2. View/window/help/shortcuts/prefs commands are
+`→` = what it returns; `compact:true` for ids and labels only, `schemas:true` for JSON Schemas). Families by id prefix:
+layer 124, view 78 (UI), file 66, keys 37, comp 33, edit 27, effect 25, track 22, essential 22, renderQueue 20,
+camera 20, prop 18, mask 18, time 17, text 14, roto 14, help 14 (UI), project 13, footage 12, app 12, puppet 10,
+window 9, scriptui 9, anim 9, shape 8, library 8, shortcuts 7, path 7, mediaBrowser 7, playback 6, paint 6, markers 5,
+learn 5, templates 5, prefs 5, objectMatte 5, face 5, script 4, render 4, material 4, warp 3, storage 3, paths 3,
+light 3, jobs 3, liquify 2, expr 2, contentFill 2, command 2. View/window/help/shortcuts/prefs/learn commands are
 panel/UI actions and do nothing useful headless.
 
 ## Project and comps
@@ -67,7 +72,9 @@ panel/UI actions and do nothing useful headless.
 ## Masks, roto, tracking
 - `layer.addMask {layer,shape:rect|ellipse|rounded|polygon|star,rect,mode}`, `mask.new {layer,vertices,inTangents,outTangents,closed,mode}`, `layer.setMask {mask,mode,inverted}`,
   `mask.addVertex/setVertex/moveVertices/deleteVertices/convertVertex`, `mask.featherPoint.add/set/remove/list`, `mask.interpolate`, `mask.remove`.
-- Roto: `roto.stroke {layer,kind:fg|bg|refine,points,frame}`, `roto.propagate {direction,wait}`, `roto.span`, `roto.freeze`, `roto.options`, `roto.model.select|download|install`, `objectMatte.apply {layer,point,box}` / `.propagate` / `.freeze`.
+- Roto: `roto.stroke {layer,kind:fg|bg|refine,points,frame}`, `roto.propagate {direction,wait}`, `roto.span`, `roto.freeze`, `roto.options`, `roto.models`,
+  `roto.model.select {id: classical|mobilesam|sam2.1-hiera-tiny|sam2.1-hiera-small|sam2.1-hiera-base-plus|sam2.1-hiera-large}`, `roto.model.download|install|remove`
+  (classical is built in; the others are optional, `roto.models` shows their folder under `~/.config/effectcraft/models`), `objectMatte.apply {layer,point,box}` / `.propagate` / `.freeze`.
 - Tracking: `track.new {layer,kind,position,rotation,scale,target}`, `track.setPoint {tracker,point,center,featureSize,searchSize}`, `track.options {channel,blur,adaptEveryFrame,action}`,
   `track.analyze {direction,start,end,wait}`, `track.apply {dimensions}`, `track.status`, `track.motion`, `track.stabilize`, `track.mask {method,wait}`, `track.warpStabilizer {layer,wait}`, `warp.analyze`,
   `track.camera {shotType,solveMethod,wait}`, `camera.points`, `camera.createFromSolve {kind:text|solid|null|shadowCatcher|camera}`, `camera.setGroundPlane`, `face.*` (face tracking models).
@@ -81,14 +88,20 @@ panel/UI actions and do nothing useful headless.
 `essential.exportTemplate {comp,path:.ectemplate,name}`, `essential.importTemplate {path,comp,addToComp}`, `templates.list`, `templates.create {id|path}`, `templates.saveAs {name,...}`.
 
 ## Render and export
-- `renderQueue.add {comp,template,format:h264|hevc|av1|prores|uncompressed|webm|png|jpeg|tiff|exr|gif|wav|aiff,output,quality,resolution:full|half|third|quarter|scale,timeSpan:workArea|comp|custom,start,end,frameRate,channels:rgb|rgba|alpha,bitrate,proresProfile,profile,level,rateControl,webmCodec:vp9|av1,audioBitrate,audio:auto|on|off,proxyUse,effects,motionBlur,colorDepth}` -> item;
+- `renderQueue.add {comp,template,format:h264|hevc|av1|prores|uncompressed|webm|png|jpeg|tiff|exr|tga|gif|wav|aiff,output,log,quality,resolution:full|half|third|quarter|scale,timeSpan:workArea|comp|custom,start,end,duration,frameRate,skipExisting,storageOverflow,channels:rgb|rgba|alpha,bitrate,webmBitrate,keyframeInterval,proresProfile,exrCompression,exrBitDepth,profile,level,rateControl,webmCodec:vp9|av1,audioBitrate,opusApplication,audio:auto|on|off,proxyUse,effects,motionBlur,colorDepth,...}` -> item;
   `renderQueue.setRenderSettings`, `setOutputModule`, `setOutput {path}`, `render.addOutputModule` (extra outputs), `renderQueue.render {wait:true}`, `renderQueue.list/stop/remove/move/duplicate`, `renderQueue.formats`, `renderQueue.templates`, `renderQueue.saveTemplate`.
-- Stills: `comp.saveFrameAs {path:.png,time,scale}`, `comp.saveFrameAsPsd`, `comp.saveFrameAsExr`, tool `render_frame {time,max_side,path,transparent}`.
+- Stills: `comp.saveFrameAs {path:.png,time,scale}`, `comp.saveFrameAsPsd`, `comp.saveFrameAsExr`, tool `render_frame {time,max_side,path,transparent,inline}`; `times:[...]` (up to 64) with `columns`, `labels` returns one contact-sheet PNG.
 - `render.preRender {comp,output,format}`, `render.saveCurrentPreview`.
-- Interchange: `file.exportLottie {comp,path:.json|.lottie,includeExpressions,textAsShapes}`, `file.exportTimeline {comp,path,format:xml|fcpxml|otio|edl|aaf|omf}`.
+- Interchange: `file.exportLottie {comp,path:.json|.lottie,includeExpressions,textAsShapes}`, `file.exportTimeline {comp,path,format:xml|fcpxml|otio|edl|aaf|omf,prerender,precomps,background}`,
+  `file.importAep {path,dryRun,allowLosses,applySettings}` / `file.exportAep {path,dryRun,allowLosses}` (After Effects projects; both return a report of what is lost; read it with `dryRun:true` first),
+  `camera.exportBlender {path:.py,comp,layer,effect,sensorWidth,unitScale,startFrame,includePoints}` (3D Camera Tracker solve).
 - Folder watching: `file.watchFolder {folder}` renders queued `.ecproj`s and writes `<project>.status.json`.
-- CLI: `effectcraft-cli render [--comp C] --out FILE --format F [--start S --end E | --work-area] [--fps N] [--resolution ...] [--quality best|draft] [--channels rgb|rgba] [--jpeg-quality N] [--bitrate KBPS] [--prores PROFILE] [--audio auto|on|off] [--webm-codec vp9|av1] [--queue]`,
-  `render-frame [--comp C] [--time S|--frame N] [--max-side PX|--scale K] [--out F.png] [--transparent]`, `render --template T.ectemplate --values V.json`, `bench`.
+- CLI (standalone work the user asked for): `effectcraft-cli render [--comp C] --out FILE --format F [--start S --end E | --work-area] [--fps N] [--resolution ...] [--quality best|draft] [--channels rgb|rgba] [--jpeg-quality N] [--bitrate KBPS] [--prores PROFILE] [--profile main|main10] [--level auto|4.1] [--rate-control bitrate|quality] [--video-quality N] [--keyint FRAMES] [--audio auto|on|off] [--webm-codec vp9|av1] [--audio-bitrate KBPS] [--opus-app audio|voice] [--exr-compression C] [--exr-depth half|float] [--progress] [--queue]`,
+  `render-frame [--comp C] [--time S|--frame N] [--max-side PX|--scale K] [--out F.png] [--transparent]`, `render --template T.ectemplate --values V.json`, `run --commands FILE|-`, `replay SCRIPT.jsonl`, `bench`.
+
+## Plug-ins and community library
+`effect.plugins.list/load/install` (WebAssembly effects; `install` copies into the Plug-ins folder, refused when confined), `effect.helpers.list/scan/load` (out-of-process native effect helpers),
+`library.list/refresh/preview/install/update/uninstall/missing/loadInstalled` (community catalogue; `install` and `update` download from GitHub, ask first). Command docs only, not exercised here.
 
 ## Jobs
 `jobs.list`, `jobs.wait`, `jobs.cancel` for background work (`wait:false` variants: import probing, tracking, roto, render).
@@ -99,4 +112,6 @@ panel/UI actions and do nothing useful headless.
 - `add_effect` Gaussian Blur `{blurriness:5}` -> params paths `effects/#1/blurriness`, `dimensions`, `repeatEdge`.
 - `renderQueue.add {format:"h264",output:abs.mp4,resolution:"half"}` then `renderQueue.render` -> 320x180 @12 fps 2 s became a 160x90, 24-frame H.264 (verified with ffprobe).
 - CLI `render --format png --end 0.25 --resolution quarter` -> `seq_00000.png`...; `--format webm` works.
-- `effectcraft-cli script --eval '1+1'` -> `2` (unconfined CLI only).
+- `effectcraft-cli script --eval '1+1'` -> `2` (standalone CLI; the confined MCP refuses `script.run` / `run_script`).
+- MCP session on 0.26.0 (disposable project): `render_frame {times:[0,0.5,1,1.5], columns:2, max_side:200}` -> one 400x226 sheet; `renderQueue.add` `hevc`/`av1`/`tga` + `renderQueue.render {wait:true}` wrote 50-frame HEVC and AV1 mp4 (ffprobe: `hevc`/`av1`, 320x180 at resolution half) and 50 `.tga` files; default bitrate H.264 15000 kbps, HEVC/AV1 10000 kbps.
+- Confined MCP (`--automation-read-root/--automation-write-root` on a scratch dir): `save_project` and `renderQueue.add` with an output outside it failed with `cannot write ...: it is outside the automation roots`; `save_project` inside it worked; `run_script` failed with `script.run is not available while file access is confined`.

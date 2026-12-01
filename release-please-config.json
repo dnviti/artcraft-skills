@@ -48,6 +48,10 @@
       "extra-files": [
         {
           "type": "generic",
+          "path": "skills/anicraft-animation/SKILL.md"
+        },
+        {
+          "type": "generic",
           "path": "skills/artcraft-router/SKILL.md"
         },
         {
@@ -84,6 +88,10 @@
         },
         {
           "type": "generic",
+          "path": "skills/materialcraft-materials/SKILL.md"
+        },
+        {
+          "type": "generic",
           "path": "skills/pdfcraft-documents/SKILL.md"
         },
         {
@@ -101,6 +109,10 @@
         {
           "type": "generic",
           "path": "skills/soundcraft-tts/SKILL.md"
+        },
+        {
+          "type": "generic",
+          "path": "skills/texturecraft-painting/SKILL.md"
         },
         {
           "type": "generic",

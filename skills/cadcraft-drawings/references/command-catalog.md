@@ -1,4 +1,4 @@
-# CadCraft command catalogue (installed build 0.14.0, ~440 commands)
+# CadCraft command catalogue (installed build 0.21.0, 483 commands)
 
 Always confirm with `list_commands {filter:"<text>"}`; the `params` doc is authoritative. Ids are
 AutoCAD names (aliases in brackets work in `command_line`). Handles are hex strings.
@@ -7,8 +7,9 @@ Coordinates y up; angles degrees; unitless (you choose mm/m/in).
 ## Files and documents
 `new {metric?, template?}` (MCP: `new_drawing`), `open {path}`, `qsave`/`save {path?}`,
 `saveas {path, version?: 2000..2018, binary?}`, `close`, `closeall`, `document.switch {index}`,
-`document.bytes {format,version}` (base64), `script {path}` (.scr), `audit {fix?}`, `recover {path}`,
-`export {path, format?}` (dxf dwg svg png pdf), `purge {type?, names?}`, `undo {count?}`, `redo`.
+`document.bytes {format,version}` (base64), `script {path|data}` (.scr), `audit {fix?}`, `recover {path}`,
+`import {path|data, at?, scale?}` (DXF/DWG or a PDF page), `pdfimport {path|data, page?, password?, at?, scale?, text?, fills?, lineweights?}`,
+`export {path, format?}` (dxf dwg svg png pdf), `purge {type?, names?}`, `undo {count?}`, `redo`, `lisp {code, inputs?}` (AutoLISP → {value, output, error?}).
 
 ## Selection and view
 `select {handles | window,crossing | at | clear | add}`, `qselect {type, property, operator, value, layer, color}`,
@@ -32,9 +33,10 @@ Coordinates y up; angles degrees; unitless (you choose mm/m/in).
 
 ## Layers, styles, units
 `layer.new {name,color,linetype,lineweight(mm),current}`, `layer.set {name,on,frozen,locked,plot,color,linetype,lineweight,newName}`,
-`layer.current {name}`, `layer.delete`, `layerstate.save/restore`, `linetype {load:"CENTER"|"*", current}`, `ltscale {scale}`,
+`layer.current {name}`, `layer.delete`, `linetype {load:"CENTER"|"*", current}`, `ltscale {scale}`,
 `lweight`, `color`, `units {lunits,luprec,aunits,auprec,insunits}`, `limits`, `style {name,font,height,...}`,
-`dimstyle {name,current,<fields>}`, `dimstyle.list {name}`, `tablestyle`, `setvar {name,value}`, `sysvars`.
+`dimstyle {name,current,<fields>}`, `dimstyle.list {name}`, `dimstyle.saveas {handle?,name}`, `dimstyle.overrides {fields,clear?}`, `tablestyle`, `setvar {name,value}`, `sysvars`,
+`layerstate.save {name,mask?}`/`.restore`/`.list`/`.delete`/`.rename`, `stylesmanager {action,name,...}` (plot style tables).
 
 ## Annotation
 `text {at,text,height,rotation,justify}`, `mtext {at,text,height,width,attach|justify,style,list,...}` (`\P` = paragraph),
@@ -45,17 +47,24 @@ Coordinates y up; angles degrees; unitless (you choose mm/m/in).
 
 ## Blocks and references
 `block {name,base,handles}`, `insert {name,file?,at,scale?,rotation?,attribs?,explode?}`, `attdef`, `attedit`, `wblock {path,handles,base}`,
-`blocks.list`, `burst`, `blockreplace`, `xattach {path,at}`, `xref`, `refedit`/`refclose`, `dataextraction`.
+`blocks.list`, `burst`, `blockreplace`, `xattach {path,at}`, `imageattach {path|data,at,scale|width}`, `xref`, `refedit`/`refclose`, `dataextraction {blocks?,tags?,combine?,file?,at?,title?}`,
+`blocklibrary {path}`, `blocklibimport {path,block?,name?}`, `blockspalette`.
 
 ## Sheets and output
-`layout.new {name,viewport?}`, `layout.set {name}`, `layout.list`, `layout.copy/rename/delete`, `pagesetup {layout,paper,width,height,landscape,margins,scale,plotStyleTable}`,
+`layout.new {name,viewport?,window?}`, `layout.set {name}`, `layout.list`, `layout.copy/rename/delete`, `layout.saveas {name?,path}` (.dwt/.dwg/.dxf), `pagesetup {layout,paper,width,height,landscape,paperUnits(mm|inches),margins,scale,plotStyleTable}`,
 `mview {p1,p2,count,arrangement}`, `viewport.set {handle,scale,viewHeight,center,locked,freeze,thaw}`,
 `plot {path,layout,paper,landscape,fit,scale,center,plotArea,window,lineweights}`, `exportpdf` (same), `publish {path,layouts}`,
-`plotstyle`, `stylesmanager`, `plottermanager`, `pdfbook`.
+`plotstyle`, `plotwindow {p1,p2}`, `stylesmanager`, `plottermanager`, `pdfbook`.
 
 ## Query
-`dist {p1,p2}`, `area {points|handle}`, `id {at}`, `list {handles}`, `measuregeom {mode,...}`, `properties`, MCP: `inspect_drawing {entities?,limit?}`,
-`query_entities {type,layer,selected,window,crossing,limit,offset}`, `find_text {contains,layer,window}`.
+`dist {p1,p2}`, `area {points|handle}`, `id {at}`, `list {handles}`, `measuregeom {mode,...}`, `properties`, `selectsimilar`, MCP: `inspect_drawing {entities?,limit?}`,
+`query_entities {type,layer,selected,window,crossing,limit,offset}` (active space), `find_text {contains|query,layer,window}` (active space).
+
+## Parametric and mechanical details (new since 0.14, params from 0.21.0 `list_commands`)
+`geomconstraint {type: coincident|collinear|concentric|fix|parallel|perpendicular|horizontal|vertical|tangent|smooth|symmetric|equal, h1,p1?,h2?,p2?}`,
+`dimconstraint {type: linear|aligned|horizontal|vertical|angular|radius|diameter, h1,p1?,h2?,p2?, expr|value, name?}`,
+`parameters {}` (list) / `{name, expr|value}` (set, re-solves) / `{delete}` / `{name, rename}`, `autoconstrain {handles?,tolerance?}`;
+`centermark {handle|handles}` (circles/arcs), `centerline {h1,h2}`, `breakline {p1,p2,size?}`, `dimspace {base,handles,spacing?}`, `dimbreak {handles?,mode?}`, `qleader {points,text?}`, `qdim {at,mode}`.
 
 ## Recipes (JSON via `execute`; keep handles from results)
 
