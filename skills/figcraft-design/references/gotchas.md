@@ -1,6 +1,6 @@
 # FigCraft gotchas
 
-Observed on the installed server or documented in FigCraft's `docs/mcp.md`.
+Observed on `figcraft` v0.19.0 (headless) or documented in FigCraft's `docs/mcp.md` at that tag.
 
 ## Coordinates and layout
 - `x`/`y` are relative to the **parent frame**; groups have no coordinate space (a layer in a group
@@ -35,7 +35,7 @@ Observed on the installed server or documented in FigCraft's `docs/mcp.md`.
 - Any explicit edit to a bound field (fill, size, font size…) **detaches** the variable; editing a
   styled property unlinks the style. Re-bind or edit the token instead.
 - In one call a style link wins over raw values it sets; apply deviations in a later call.
-- `variable.export` formats on the tested build: `json`, `css` only (`tailwind` rejected).
+- `variable.export` formats on v0.19.0: `json`, `css`, `tailwind`; older builds rejected `tailwind`.
 - Variable ids look like `"VariableID:1"`, collections `"VariableCollectionId:1"`; names also work
   in most params.
 - `variable.setMode {mode:null}` returns a frame to Auto (inherits from parent/default mode).
@@ -56,10 +56,15 @@ Observed on the installed server or documented in FigCraft's `docs/mcp.md`.
 - `screenshot` without `ids` renders the whole page; default max side 1600 px, so small details
   blur on big pages. Target ids and raise `scale`.
 - `screenshot {window:true}` only works attached to a visible app window.
-- `inspect.code` languages on the tested build: css, html, react, leptos, swiftui, compose.
-- File paths for `export`, `save_file`, `image.place`, `variable.export {path}` may be confined to
-  read/write roots configured on the server; a refusal is an ordinary error. Exports without
-  `path` return data inline.
+- `inspect.code` languages on v0.19.0: css, html, react, leptos, vue, tailwind, swiftui, compose, arkui,
+  flutter, uno, raw (older builds: css, html, react, leptos, swiftui, compose).
+- File paths for `export`, `save_file`, `image.place`, `variable.export {path}` are confined to the read/write
+  roots the session has; once roots are set a relative path is refused (resolved from the server's working
+  folder), so pass absolute paths inside them. A refusal is the user's boundary, not something to route
+  around. Exports without `path` return data inline.
+- A batch step that fails names its error and (default) rolls back the whole batch; `onError:"continue"`
+  keeps the rest. `file.exportLayers` is unavailable ("no export settings") until a layer has export settings
+  or assets.
 
 ## Session hygiene
 - The headless server starts with one untitled document; it isn't saved unless you call

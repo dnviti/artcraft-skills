@@ -18,17 +18,22 @@ the user**.
 - Recipes (budget, sales report, tracker, pivot dashboard, import/clean data): `references/workflows.md`
 - Traps and fixes: `references/gotchas.md`
 
+Written against GridCraft 0.20.0 (release `storytold/gridcraft` v0.20.0 and the installed
+`gridcraft-cli 0.20.0 mcp`: `tools/list` plus real calls in a throwaway session). Points marked
+"exercised" were run; the others come from tool schemas, `--help` or the release notes. On another build
+re-check `tools/list` and `list_commands`.
+
 ## 0. Ground rules for the tools
 
 MCP tools (deferred, load with ToolSearch `select:mcp__gridcraft__write_range,...` first):
 `new_workbook`, `open_workbook`, `write_range`, `set_cell`, `read_range`, `get_cell`,
 `format_range`, `create_table`, `insert_chart`, `sort_range`, `filter`, `evaluate_formula`,
-`list_functions`, `inspect_workbook`, `select`, `undo`, `redo`, `save_workbook`, `screenshot`,
-`list_commands`, `execute_command`.
+`list_functions`, `inspect_workbook`, `select`, `undo`, `redo`, `save_workbook`, `list_windows`,
+`screenshot`, `list_commands`, `execute_command`.
 
 - **Everything is a command.** The convenience tools cover the common flow; anything else is
-  `execute_command {command, params}`. Discover with `list_commands {search:"pivot"}` (the full
-  list is ~350 commands and too large to dump; always pass `search`) and trust its `params`
+  `execute_command {command, params}`. Discover with `list_commands {search:"pivot"}` (391 commands in
+  0.20.0, ~124k chars unfiltered: always pass `search`) and trust its `params`
   doc over memory.
 - **Addresses** are A1 style: `"B2"`, `"A1:D10"`, `"Sheet2!A1:C3"`, whole columns `"B:B"`.
   Commands without `range` act on the **current selection**: pass `range` explicitly or
@@ -37,16 +42,39 @@ MCP tools (deferred, load with ToolSearch `select:mcp__gridcraft__write_range,..
   (`"12%"` becomes 0.12, `"1/2/2024"` an en-US date). To store text verbatim (IDs with leading
   zeros, dd.mm.yyyy dates) use `execute_command range.setValues {range, values, parse:false}` or
   set the cell format to Text first.
+  `write_range`'s reply lists what it converted (exercised: `"05.04.2026"` stored as the date 5/4/2026,
+  `"2.500"` as 2.5, `"007"` as 7).
 - **Formulas use English function names and `,` separators** regardless of the user's locale.
   `list_functions {search|category}` shows what exists (XLOOKUP, LET, FILTER, SORT, UNIQUE,
   SUMIFS, ... check before assuming).
 - Programmatic calls never open dialogs; missing required params are an error. Each convenience
   call is one undo step; `undo {steps}` rolls back.
-- **Headless vs desktop**: the MCP server is normally headless (no window). `screenshot` only works
-  against a connected desktop app (`gridcraft --control 7979` + `gridcraft-cli mcp --connect 7979`).
-  In headless mode verify visually through PDF export (section 6).
-- File reads/writes may be confined to allowed roots; a refused path gives a readable error.
-  Pick the project dir or a temp dir.
+- **Headless vs desktop**: the MCP server is normally headless (no window). `screenshot {path}` only
+  works against a connected desktop app (`gridcraft --control 7979` + `gridcraft-cli mcp --connect 7979`;
+  headless it answers `no UI in headless mode`, exercised). In headless mode verify visually through PDF
+  export (section 6).
+- **Several workbooks.** The headless session starts with an empty `Book1`. `open_workbook` / `file.open`
+  replace that untouched blank; `new_workbook` and later opens add another workbook and make it active
+  (exercised). `list_windows` gives `window` and `doc` ids; every tool that takes `doc` / `window`
+  (`execute_command`, `read_range`, `write_range`, `inspect_workbook`, `save_workbook`, ...) can target a
+  workbook without switching. With more than one open, pass `doc`.
+- **File access.** `gridcraft-cli mcp` in 0.20.0 has no `--automation-*-root` options (exercised:
+  `unknown option`); if the server you use still refuses a path, it returns a readable error. Treat it as
+  a permission grant: work in the allowed folder (project dir or a temp dir) or tell the user, and do
+  not switch to `gridcraft-cli` or another interface just to reach the refused path. Standalone
+  `gridcraft-cli` is for work the user asked for or authorized outside the MCP session, in a scratch
+  directory.
+- **Only the aggregated ArtCraft server?** If the `gridcraft` MCP tools above are not exposed directly
+  but `craft_list_apps`, `craft_find_tools`, `craft_describe_tool` and `craft_call_tool` are (Launcher
+  0.20.7, `craft-ai-mcp --stdio`), use them with `app:"gridcraft"` everywhere: `craft_find_tools
+  {app:"gridcraft", query:"pivot"}`, `craft_describe_tool {app:"gridcraft", tool:"write_range"}`, then
+  `craft_call_tool {app:"gridcraft", tool:"write_range", arguments:{range:"A1", values:[["a",1]]}}`.
+  Tool names and arguments are the ones listed above; describe a tool before first use. `timeoutSeconds`
+  is optional: only a call that outlives that deadline (default 600 s, max 3600) makes the gateway stop
+  the app's server, so unsaved headless work can be lost: save before long calls. If it answers "AI
+  agents are turned off for the Craft apps", ask the user to enable
+  Launcher › Settings › AI agents; never flip that switch yourself. Schemas read from the real
+  `tools/list`; the gated calls themselves were not run (switch off here).
 
 ## 1. Workflow
 
@@ -56,11 +84,15 @@ Scale the work to the request (a 10-row list is not a financial model).
    formulas, formats, charts, acceptance checklist. Ask only what blocks the work.
 2. **Start**: `new_workbook` (blank, or sample `budget|sales|grades` as a skeleton to restyle) or
    `open_workbook {path}` for an existing file; then `inspect_workbook` to learn sheets, tables,
-   names, charts before touching anything. Check the open warnings (xls/xlsb/ods import is
-   partial: values and cached results only).
+   names, charts before touching anything. Check the open warnings (`.xls` imports values, formulas and
+   number formats; `.xlsb` and `.ods` import worksheet data and cached formula values only, per the 0.20.0
+   `open_workbook` description).
 3. **Data in**: `write_range` the whole block in one call (headers + rows), not cell by cell.
    Imports: `execute_command data.fromTextCsv {path|text, delimiter}` / `data.getData {path|text}`
-   (CSV/TSV/JSON array of objects) land in a new sheet as a table.
+   (CSV/TSV/JSON array of objects) land in a new sheet as a table. A plain `open_workbook` of a CSV
+   turns `007` into 7 (exercised); keep IDs and zip codes with `execute_command file.open
+   {path, csvAsText:true}` (exercised). An Excel `sep=;` first line names the delimiter (exercised; a
+   `1,5` cell stays text, convert it yourself).
 4. **Logic**: formulas next, with absolute refs where needed, named ranges for assumptions.
 5. **Structure**: `create_table` for lists, freeze headers, widths, number formats.
 6. **Presentation**: formats, conditional formats, validation, charts.
@@ -128,9 +160,14 @@ that just repeats the column name): recolour with `chart.changeColors` to the sh
 the series that answers the question and neutrals for the rest, and let the title state the finding.
 
 **Pivots**: `insert.pivotTable {source:"Sales" | "Sheet1!$A$1:$E$200", rows:[...], columns:[...],
-values:[{field,func}], filters:[...], destination}`; adjust with `pivot.addField/valueSettings/
-sort/filter/group/layout`; `pivot.refresh` after source edits; `insert.pivotChart`. A pivot
-creates (and activates) a new sheet before the current one.
+values:[{field,func,name?}], filters:[...], destination}`; `func` takes sum, count, average, max, min,
+product, countNumbers, distinctCount (new in 0.20.0, exercised), stdDev, stdDevP, var, varP; adjust with
+`pivot.addField/valueSettings/
+sort/filter/group/layout`; `pivot.refresh` after source edits (0.20.0 keeps sort by value, captions,
+item order and layout settings, from the release notes); `insert.pivotChart`. A pivot
+creates (and activates) a new sheet before the current one. Read a pivot cell from a formula with
+`=GETPIVOTDATA("Revenue", Sheet1!A3, "Region", "East")` (0.20.0, exercised; point it at the pivot's
+own sheet).
 
 ## 3. Key commands (execute_command ids)
 
@@ -147,8 +184,13 @@ creates (and activates) a new sheet before the current one.
 | Read | `document.inspect`, `sheet.read {range,sheet,formulas,formatted}`, `cell.get` |
 | Automation | `automate.newScript {name,commands}`, `automate.runScript` |
 
-`gridcraft-cli` (shell) can also `info`, `cat`, `convert in out`, `eval`, `run --script`, and
-`check <file>` (recalculation oracle + xlsx round-trip fidelity) on a saved file.
+`gridcraft-cli` (shell, 0.20.0 `--help`) is for work the user asked for or authorized outside the MCP
+session, in a scratch directory (not a way around a refusal in the MCP session). Exercised forms:
+`info <file> --json`, `cat <file> --range A1:E4 [--formulas]`, `eval '<formula>'`, `convert in out
+[--sheet S]` (xlsx/csv/tsv/json/html/pdf by extension), `run --in FILE --script f.jsonl --print A1:G4 --out
+new.xlsx` (a script line is `id={json}` or `{"command":..,"params":..}`; `#` and `//` lines skipped) and
+`check <file>` (recalculation oracle + xlsx round-trip fidelity, exit 1 on a difference). Also `commands
+[--search X]`, `functions [--search X]`. `gridcraft-cli send` needs the app's control token.
 
 ## 4. Safety and data care
 
@@ -194,11 +236,14 @@ After each phase:
 ## 7. Save / export
 
 - `save_workbook {path}`: format by extension: `.xlsx` (default, native), `.csv`/`.tsv` (active
-  sheet only), `.json`, `.html`; `file.saveAs` also writes `.pdf` of the active sheet and
-  `file.exportPdf {sheets:"all"}` all sheets. `.xlsm/.xlsb/.ods/.xls` are open-only formats.
+  sheet only), `.json`, `.html`, `.pdf` (active sheet; all exercised); `file.exportPdf {sheets:"all"}`
+  all sheets. Without a `path`, `file.exportPdf` returns the PDF as a base64 string (exercised): always
+  give a path. `.xlsm/.xlsb/.ods/.xls` are open-only: saving them answers `ODS is supported for data
+  import only` / `Excel 97-2003 (.xls) is supported for import only` (exercised): save as `.xlsx`.
 - No extension in the path may default to xlsx; always give one.
 - The headless session keeps workbooks in memory: close what you opened (`file.close
-  {force:true}`) when done and remove scratch files.
+  {force:true}` closes the active window and with the last window the workbook; `document:true` closes
+  all its windows) when done and remove scratch files.
 
 ## 8. Show and approve (mandatory final phase)
 
@@ -228,7 +273,8 @@ the user cannot see the workbook until you save it and open the real app on it.
 
 - Always `search` in `list_commands`; the unfiltered list is huge.
 - Commands without `range` hit the selection; `insert.pivotTable` and imports switch the active
-  sheet, so later `write_range`/`evaluate_formula` without a sheet prefix hit the wrong sheet.
+  sheet, so later `write_range`/`evaluate_formula` without a sheet prefix hit the wrong sheet
+  (exercised: `=SUM(E2:E4)` returned 0 on the pivot sheet, `=SUM(Sheet1!E2:E4)` the real total).
 - `write_range` parses strings like typed input (en-US): dates/decimals from other locales need
   `parse:false`.
 - Number-looking text is text: fix with `formulas.convertToNumber`.

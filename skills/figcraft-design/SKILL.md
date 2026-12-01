@@ -30,17 +30,35 @@ design system always wins over them.
   extended ban list, consistency audit, full review prompt): `references/distinctiveness.md`
 - Attribution: `references/sources.md`
 
+Verified against **FigCraft v0.19.0** (stable; the installed RPM is that version, `docs/mcp.md` and `docs/cli.md`
+at tag `v0.19.0`, a `figcraft-cli mcp --headless` session: 24 tools, 670 commands). The running server's
+`list_commands` and tool schemas win over this text; builds older than 0.19 lack some items below (marked).
+
 ## 0. Ground rules for the tools
 
-The MCP tools: `create_node`, `set_properties`, `get_node`, `inspect_document`, `screenshot`,
-`run_command`, `batch`, `list_commands`, `select`, `export`, `open_file`, `save_file`, `undo`,
-`redo`, `pointer`, `key`, `type_text`, `inspect_ui`. They are deferred: load the schemas you need
-with ToolSearch (`select:mcp__figcraft__batch,mcp__figcraft__run_command,...`) before calling them.
+The MCP tools (24 in v0.19.0): `create_node`, `set_properties`, `get_node`, `inspect_document`,
+`design_context`, `screenshot`, `run_command`, `batch`, `list_commands`, `select`, `export`, `export_assets`,
+`compare_design`, `component_mappings`, `sync_mappings`, `open_file`, `save_file`, `undo`, `redo`, `pointer`,
+`key`, `type_text`, `inspect_ui`, `wait_for_changes`. They are deferred: load the schemas you need with
+ToolSearch (`select:mcp__figcraft__batch,mcp__figcraft__run_command,...`) before calling them. Tools that act
+on a document take an optional `document` (several can be open); `get_node`/`inspect_document` take `fields`
+or `outline:true` for compact trees (`outline` cannot be combined with `fields`).
+
+**Only the aggregated ArtCraft server?** If the `figcraft` tools are not exposed directly but the launcher's
+`ArtCraft` entry is (`craft-ai-mcp`), use `craft_list_apps {}` (confirm the app id `figcraft`),
+`craft_find_tools {app:"figcraft", query:"..."}` (always pass `app`), `craft_describe_tool {app, tool}` for the
+schema, then `craft_call_tool {app:"figcraft", tool:"batch", arguments:{commands, label}}`; tool names and
+arguments are the ones in this skill. `timeoutSeconds` is an optional deadline (default 600 s, max 3600): a call
+that overruns it stops the app's server and loses unsaved work in a windowless session, so `save_file` first. If
+it answers "AI agents are turned off for the Craft apps", tell the user to enable ArtCraft Launcher › Settings ›
+AI agents › Let AI agents use Craft apps; never flip it yourself. The gateway's four tool schemas are from
+`craft-ai-mcp` 0.1.0; a FigCraft call through it was not exercised.
 
 - **Discover before guessing.** Every menu action is a command. Run `list_commands {filter}` with a
-  narrow filter (`"variable."`, `"style."`, `"component."`, `"proto."`, `"inspect."`, `"export"`)
+  narrow filter (`"variable."`, `"style."`, `"component."`, `"proto."`, `"inspect."`, `"export"`, `"design."`)
   and trust its param doc over memory or over the online docs: the installed server can be older
-  or newer than the repo docs (e.g. some builds lack `inspect.code` `tailwind`/`vue`).
+  or newer than the repo docs (v0.19.0 has `inspect.code` `tailwind`/`vue`/`arkui`/`flutter`/`uno`; older
+  builds may not).
 - **Coordinates**: page units (1 unit = 1 px), x right, **y down**. `x`/`y` are **relative to
   the parent frame** (groups don't count). `absoluteBounds` in inspect output is page space.
 - **Auto layout owns position**: inside an auto-layout frame, never set x/y; set `layout`
@@ -49,14 +67,27 @@ with ToolSearch (`select:mcp__figcraft__batch,mcp__figcraft__run_command,...`) b
   `sizingH`/`sizingV` (`fixed|hug|fill`), `wrap`, `crossGap`, min/max sizes.
 - **Colours** are `"#RRGGBB"` or `"#RRGGBBAA"`. `fill`/`stroke` accept a hex, `"none"` or null;
   gradients `{"type":"linearGradient","stops":["#hex","#hex"]}`. On text, `fill` is the text colour.
-- **Batch for atomicity**: `batch {commands:[{command, params}], label}` runs as **one undo step**
-  and rolls back entirely on failure. Refer to an earlier step's result id with `{"$step": n}`
-  (zero-based); `{"$step": n, "field": "ids/0"}` picks another field. Build whole subtrees this way.
+- **Batch for atomicity**: `batch {commands:[{command, params, as?}], label, onError?}` runs as **one undo
+  step** and by default (`onError:"abort"`) rolls back entirely on failure (verified); `onError:"continue"`
+  rolls back only the failed step and returns one `{step, command, ok, result|error}` per step. Refer to an
+  earlier step's result id with `{"$ref":"name"}` (name the step with `"as":"name"`) or `{"$step": n}`
+  (zero-based); `{"$ref":"name","field":"ids/0"}` picks another field. `create_node` also takes `children`
+  (nested layers in one call, ids mirrored in `children`) and a paint can bind a variable at creation:
+  `props:{fill:{"$var":"Color/color/bg"}}`. Build whole subtrees this way.
 - Commands act on `ids` when given, else on the selection; new layers become the selection.
 - Programmatic calls never open dialogs. A failing command leaves the document unchanged.
-- **Headless vs attached**: with `figcraft-cli mcp` there is no window (screenshots render the
-  document); with `--attach <port>` the user watches the live app. File reads/writes may be
-  confined to read/write roots; a refused path returns a readable error: pick an allowed folder.
+- **Backends** (`figcraft-cli mcp`): with the ArtCraft Launcher's Settings › AI agents › Let AI agents use
+  Craft apps on (suite flag `AI-MCP`), plain `mcp` sends each call to the open FigCraft window (started when
+  closed); otherwise, or with `--headless`, it is a windowless session (screenshots render the document).
+  `--attach <port>` drives an app started with `figcraft --control <port>` (the user watches live; its own
+  roots apply). Window routing is documented, not exercised here. Headless needs **both**
+  `--automation-read-root` and `--automation-write-root` (repeatable; without them it exits 2, verified), and
+  with roots set commands do not reach the network (`collab.*` refused unless `--automation-allow-server`).
+- **Paths** under roots must be absolute: a relative path is resolved from the server's working folder and
+  refused (`automation path rejected: x is outside the folders that may be written: <root>`, verified).
+  A refusal is the user's boundary: use a folder inside the grant, or tell the user which root to add and
+  restart the client; do not switch interface to reach the same files. `initialize` `instructions` name the
+  allowed folders; a refused path returns a readable error.
 
 ## 1. Workflow overview
 
@@ -332,7 +363,13 @@ After each major step:
 3. Fix with `set_properties` / `batch`; use `undo` for a bad batch (one step).
 4. At the end: screenshot every deliverable frame, both theme modes if themed, and report the frame
    ids, what was built and any known limitations.
-5. **Adversarial art-director review** (anything beyond a small edit, before section 9): a fresh
+5. **Design review gate** (v0.19.0): `run_command design.audit {scope:"page"}` returns `score`, `counts` and
+   `findings` (`rule`, `severity`, `node`, `fixable`); `design.fix {scope, dryRun:true}` previews and then
+   repairs fixable findings as one undo step (content, naming and gradients are left alone);
+   `design.assert {failOn, minScore}` errors when the gate fails; `design.configure {preset:
+   recommended|strict|accessibility, grid, radii, brand, disabled}` sets the file's rules, `design.rules` lists
+   them. A floor for spacing, radii, contrast and unbound tokens, not taste: the review below still applies.
+6. **Adversarial art-director review** (anything beyond a small edit, before section 9): a fresh
    agent with a clean context (not a fork) critiques the screenshots against the brief and the ban
    list; prompt and triage in `references/distinctiveness.md` §8. Inside a subagent, return the
    critique inputs (screenshot paths, brief, tells) to the orchestrator, which starts the reviewer.
@@ -374,6 +411,9 @@ open the real app on it.
 4. **Loop on changes.** Apply the requested changes, re-run the verify loop for what changed,
    `save_file` again, reopen/refresh FigCraft on the file, and ask again. Repeat until the user
    accepts.
+   Comments left in the attached app: `comment.list`, fix, reply with what changed, then resolve;
+   `wait_for_changes {after, timeoutMs}` watches for new ones (attached only; headless returns at once);
+   prompts `fix_comments` and `watch_comments` wrap this.
 5. **Inside a subagent** (it cannot talk to the user): do steps 1 and 2, then return the file path
    and a short summary of the design to the orchestrator, stating clearly that **user approval is
    pending**. The orchestrator asks the user and relays any requested changes back (to this agent
@@ -385,28 +425,39 @@ Follow `references/design-to-code.md`. Summary:
 
 1. **Get the target**: frame/component id (ask, or find via `inspect_document`/`component.list`,
    or `inspect.readyForDev`).
-2. **Context**: `get_node {id, depth}` (fetch big trees section by section),
-   `inspect.properties {id}` (values with style/variable names), and a reference
-   `screenshot {ids:[id], scale:2}` kept as the visual source of truth.
+2. **Context** (v0.19.0): `design_context {ids}` reads the target in one call: each layer split into
+   `explicit` (designer-set), `derived` (layout-computed) and `unsupported` (no CSS equivalent) values, plus
+   its variables, styles, components, fonts, assets and what the design leaves `missing`; instances connected to
+   code come with their `code` (use it, never rebuild their layers). `truncated` means ask again for parts.
+   Older builds: `get_node {id, depth}` and `inspect.properties {id}`. Keep a reference
+   `screenshot {ids:[id], scale:2}` as the visual source of truth.
 3. **Tokens**: `variable.export {format:"css"}` → CSS custom properties (default mode on `:root`,
-   others on `[data-<collection>="<mode>"]`); map them into the project's token system
-   (Tailwind theme, CSS vars, TS theme), reusing existing tokens when values match.
-4. **Generated code as a spec, not as final code**: `inspect.code {id, language:"react"}` (also
-   `css`, `html`, `leptos`, `swiftui`, `compose`; check `list_commands {filter:"inspect.code"}` for
-   what this build supports, `tailwind`/`vue` may exist), `inspect.componentCode` for props.
+   others on `[data-<collection>="<mode>"]`), or `{format:"tailwind"}` → a Tailwind v4 `@theme` stylesheet
+   (works in v0.19.0, verified); map them into the project's token system (Tailwind theme, CSS vars, TS
+   theme), reusing existing tokens when values match.
+4. **Generated code as a spec, not as final code**: `inspect.code {id, language:"react"}` (v0.19.0 also takes
+   `css`, `html`, `vue`, `tailwind`, `leptos`, `swiftui`, `compose`, `arkui`, `flutter`, `uno`, `raw`; check
+   `list_commands {filter:"inspect.code"}` for the build in use), `inspect.componentCode` for props.
    Translate into the project's components, layout primitives and conventions.
-5. **Assets**: `inspect.assets {ids}` then `file.exportLayers {ids, assets:true, dir}` (icons SVG,
-   images PNG) or `export {ids, format:"svg"|"png", scale:2, path}` into the project's asset
-   folder (must be an allowed write root). Never redraw icons by hand or add icon packages when
-   the design provides them.
-6. **Reuse first**: search the codebase for existing Button/Input/Card/tokens before writing new
-   ones; map FigCraft components to code with `codeConnect.set` / `codeConnect.import` so later
-   `inspect.code` emits the real component calls. Outside libraries (Radix, shadcn/ui, effect
+5. **Assets**: `export_assets {ids, dir, dryRun?}` writes images (original bytes) and vectors (SVG) named by
+   content hash and lists `adjustments` (filters, crop, rotation) code must apply; or `inspect.assets {ids}`
+   then `file.exportLayers {ids, assets:true, dir}` (needs assets or export settings), or `export {ids,
+   format:"svg"|"png", scale:2, path}`, into the project's asset folder (must be an allowed write root).
+   Never redraw icons by hand or add icon packages when the design provides them; fonts are never exported
+   (`design_context` lists them; check licences).
+6. **Reuse first**: search the codebase for existing Button/Input/Card/tokens, then `component_mappings
+   {unmapped?}` shows which design components already map to code (import, snippet, properties) and
+   `sync_mappings {direction:"import"}` loads the repository's `figcraft.connect.json` first when it looks
+   short; link the rest with `codeConnect.set` / `codeConnect.import` (`sync_mappings {direction:"export"}`
+   writes them back) so `inspect.code` emits real component calls. Outside libraries (Radix, shadcn/ui, effect
    collections) are raw material rewritten to the tokens, never the result; library, motion, font
    and 1440/390 screenshot rules are in `references/design-to-code.md` §11.
-7. **Validate** the running UI against the reference screenshot: spacing, typography, colours,
-   radii, states, responsive behaviour, assets; fix every in-scope mismatch, document intended
-   deviations (accessibility, platform constraints).
+7. **Validate** the running UI against the reference: capture the page with your own browser tools at the
+   frame's size (`design_context` or `get_node` gives width x height as the viewport), then
+   `compare_design {id:<frame>, image:"shot.png"}` lists the layers that differ (position, colour, content,
+   largest first; a clean result is not proof of identity). Fix every in-scope mismatch, document intended
+   deviations (accessibility, platform constraints); check spacing, typography, colours, radii, states,
+   responsive behaviour, assets.
 
 Code → design (recreating an existing UI in FigCraft): read the source for structure, fonts and
 tokens first, recreate it as editable layers (never paste a screenshot as the design), reuse the
@@ -425,5 +476,6 @@ file's components and variables.
 - `inspect_document` on big files truncates (`truncated` key): use `get_node` on subtrees.
 - `screenshot` defaults to 1600 px max side; pass `ids` to focus and `scale` for detail.
 - Fonts: missing families fall back silently; check `text.missingFonts` and pick installed ones.
-- Exports/saves outside allowed roots fail; `export` without `path` returns data inline.
+- Exports/saves outside allowed roots fail (relative paths too, once roots are set): that is the user's
+  boundary, not something to route around; `export` without `path` returns data inline.
 - Don't `save_file` unless the user wants the file saved or section 9 requires it; save where they say.

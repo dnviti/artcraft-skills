@@ -15,6 +15,12 @@ Native format `.deckcraft` (a zip); it also opens/saves `.pptx` and exports png/
 You drive it through the `deckcraft` MCP server. This skill says what to build, in what order, to what
 quality bar, and how to verify it.
 
+Written against DeckCraft 0.20.0 (release `storytold/deckcraft` v0.20.0 and the installed
+`deckcraft-cli 0.20.0 mcp`: `tools/list` plus real calls in a throwaway session). The v0.20.0 release
+notes list no agent-facing change (text tab-stop and hanging-indent fixes, pie-chart legend per-point
+colours, line-chart legend key); points marked "exercised" were run, the others come from tool schemas
+or `--help`. On another build re-check `tools/list` and `list_commands`.
+
 **A deck should be recognisable without its logo.** By default you will produce the
 conference-template deck: blue theme, centred title, three bullets, an icon on each. Better
 adjectives in the plan do not fix that; what does is a visual idea taken from the talk's own world,
@@ -34,7 +40,7 @@ headless with no window).
 - **Everything is a command**: `run_command {command, params}` or `batch {commands:[{command,
   params}], keepGoing?}` (stops at the first error). Discover with `list_commands {filter}` using a
   narrow substring (`"slide."`, `"shape."`, `"format."`, `"table."`, `"animation."`): the unfiltered
-  list is ~94k chars. Trust its param docs.
+  list is ~98k chars (331 commands in 0.20.0). Trust its param docs.
 - **Coordinates are points on the current slide, y down**. Default 16:9 slide is **960x540**.
   `rect: [x, y, w, h]` in commands; `x, y, w, h` in the convenience tools.
 - **Shape ids are looked up on the current slide.** After `slide.new` the new slide becomes current;
@@ -49,6 +55,28 @@ headless with no window).
   `\n` makes paragraphs, leading tabs set bullet levels.
 - `inspect_slide` gives ids, kinds, boxes `[x,y,w,h]`, placeholder types, text; `inspect_document`
   gives the whole deck. Read them back before editing.
+- **Several decks.** The MCP tools have no document parameter and always act on the active deck.
+  `new_presentation` and `file.new` open another deck beside the current one and make it active (the
+  reply carries `document: N`); `window.next` cycles the open decks and `file.close` closes the active
+  one (all exercised). Close the decks you no longer need, and check `inspect_document` (title, path)
+  before editing when more than one is open.
+- **File roots.** A server started with `--automation-read-root DIR` / `--automation-write-root DIR`
+  (headless only, not with `--connect`) refuses any other path for open, pictures, save and export
+  (`--help`; exercised for open, save and export) with `automation path rejected: outside the write
+  roots ...`. That is a permission grant, not a bug: keep files inside those folders, or tell the user
+  which root to widen. Do not switch to `deckcraft-cli` or another interface just to reach the refused
+  path.
+- **Only the aggregated ArtCraft server?** If the `deckcraft` MCP tools above are not exposed directly
+  but `craft_list_apps`, `craft_find_tools`, `craft_describe_tool` and `craft_call_tool` are (Launcher
+  0.20.7, `craft-ai-mcp --stdio`), use them with `app:"deckcraft"` everywhere: `craft_find_tools
+  {app:"deckcraft", query:"export pdf"}`, `craft_describe_tool {app:"deckcraft", tool:"export"}`, then
+  `craft_call_tool {app:"deckcraft", tool:"run_command", arguments:{command:"slide.new", params:{layout:"titleOnly"}}}`.
+  Tool names and arguments are the ones listed above; describe a tool before first use. `timeoutSeconds`
+  is optional: only a call that outlives that deadline (default 600 s, max 3600) makes the gateway stop
+  the app's server, so unsaved headless work can be lost: save before long calls. If it answers "AI
+  agents are turned off for the Craft apps", ask the user to enable
+  Launcher › Settings › AI agents; never flip that switch yourself. Schemas read from the real
+  `tools/list`; the gated calls themselves were not run (switch off here).
 
 ## 1. Workflow
 
@@ -66,8 +94,9 @@ headless with no window).
    order) and **1-2 slide constraints** (no bullets anywhere; every slide one number or one sentence;
    left third always empty; two colours plus black). If no choice traces back to the brief, the idea
    or a constraint, redo it.
-4. **Create the deck**: `new_presentation {theme}` or `file.new {theme, template, size}`
-   (`file.templates` lists starters; `blank:true` for no first slide).
+4. **Create the deck**: `new_presentation {theme, blank?}` or `file.new {theme, template, size}`
+   (`file.templates` lists the starters: in 0.20.0 Briefing, Lesson, Pitch, Field Notes and others, each
+   with its theme and slide count; `blank:true` for no first slide).
    **Look options** (skip when the user's template or brand fixes the look): in that deck, build the
    title slide and one evidence slide 2-3 ways (the third for a keynote or pitch), differing in
    layout, type pairing and palette. Save and open it (section 8), then ask with the multiple-choice
@@ -107,11 +136,12 @@ slide.new {layout:"titleOnly", title:"..."} ; insert.chart {type, rect, categori
   line, straightConnector1...). `shape.fill {color|gradient|transparency}`, `shape.line {color, width,
   none}`, `shape.effects`, `shape.rename`, `arrange.align/distribute/group/bringToFront`,
   `shape.connect {from, to}` for connectors (diagrams).
-- **Charts**: `insert_chart {type, categories, series:[{name, values}]}` or `insert.chart {type, rect, ...}`
-  with types column, bar, line, pie, doughnut, area, scatter, stackedColumn... **The default chart shows
-  a "Chart Title"**: set `chart.options {id, title:null | "text", legend:"b"|null, dataLabels:true,
+- **Charts**: `insert_chart {type, categories, series:[{name, values}], title?}` or `insert.chart {type, rect, ...}`
+  with types column, bar, line, pie, doughnut, area, scatter, stackedColumn... **Without `title` the
+  chart shows the default "Chart Title"** (exercised): pass `title`, or set
+  `chart.options {id, title:null | "text", legend:"b"|null, dataLabels:true,
   gridlines:false}`; `chart.type`, `chart.data` to change it later. One message per chart: the slide
-  title says what to conclude.
+  title says what to conclude. A new chart lands at `[144, 81, 672, 378]` unless you give a box.
 - **Tables**: `insert_table {rows, cols, data:[[...]], x, y, w, h}`; then `table.style {style:
   "medium2-accent1"|"light1-accent2"|...}`, `table.options {headerRow, bandedRows}`, `table.cellFill`,
   `table.columnWidth`, `table.cellAlign`, `table.merge`. Keep to about 5x5; bigger belongs in an appendix.
@@ -141,7 +171,8 @@ Distinctive, legible, restrained. Generic template-looking decks are the main fa
   (`widescreen` 16:9 default, `standard` 4:3, portrait). Change the **master/layouts** for repeated
   elements (a logo band, an accent bar): `view.slideMaster` then add the shapes, `view.closeMaster`.
 - **Fonts**: theme fonts reference families like Inter, Merriweather, Open Sans, Montserrat, Lato,
-  Roboto, Carlito; check they are installed (`font.*` commands, render to confirm) because missing
+  Roboto, Carlito; check they are installed (`font.used` lists the families in the deck, `font.replace
+  {from, to}` swaps one, render to confirm) because missing
   families fall back silently. Two families max; if the deck must open in PowerPoint elsewhere, prefer
   "Office Compatible" (Carlito) or Liberation fonts.
 - **Type scale for 960x540**: title 36-44 pt, body 24-28 pt, secondary 18-20 pt, captions/labels no
@@ -177,7 +208,9 @@ Distinctive, legible, restrained. Generic template-looking decks are the main fa
 ## 4. Existing decks
 
 `open_presentation {path}` (.deckcraft or .pptx), then `inspect_document` (slides, layouts, theme,
-sections, media) and `inspect_slide` per slide. Reuse its layouts/theme; do not restyle everything
+sections, media) and `inspect_slide` per slide. The reply lists `importWarnings`, `lostSlides`,
+`damagedMedia` and `missingFonts` (exercised on a clean deck: all empty): read them and tell the user
+what a .pptx lost before editing. Reuse its layouts/theme; do not restyle everything
 unless asked. `text.find` / `text.replace {text, with}` for global edits, `slide.reuse {path, slides}`
 to import slides from another deck (`keepFormatting:false` adopts the destination theme). Do not
 overwrite the original: `save_presentation {path}` to a new name unless told otherwise.
@@ -210,14 +243,31 @@ A picture beats a JSON diff for aesthetics; JSON beats a picture for exact numbe
 
 - `save_presentation {path}`: `.deckcraft` (native, keeps everything) or `.pptx` by extension; no path
   saves in place (only when opened from a file). Also `file.save`, `file.saveAs {path, format}`.
-- `export {path, format}`: `pptx`, `pdf` (`layout:"slides|notes|handouts"`, `paper`, `perPage`,
-  `slides`), `png`/`jpeg` (`slide` or `all:true`, `scale`), `gif`, `outline`, `rtf`, `deckcraft`.
+- `export {path, format}` (format defaults to the path's extension; exercised: pdf as slides and as
+  handouts, png, gif; the rest from the tool schema):
+  `pptx`; `pdf` (`layout:"slides|notes|handouts"`, `paper:"letter|a4|legal|a3"` and `orientation`
+  for notes/handouts, `perPage:1|2|3|4|6|9` for handouts, `slides:[0,1]` 0-based indices, `dpi` 36-600
+  for the slide artwork, `textLayer:false` to drop the searchable text, `frame`, `includeHidden`);
+  `png`/`jpeg` (`slide` index, or `all:true` which writes one file per slide named from the path stem
+  plus a 1-based number, `s.png` gives `s1.png`, `s2.png`...; `scale`); `gif` (animated, one frame
+  per slide: `width` px or `small|medium|large|extraLarge`, `secondsPerSlide`, `loop`, `slides`,
+  `includeHidden`); `outline`, `rtf`, `deckcraft`.
 - Default deliverable is the `.deckcraft` file; add `.pptx` and/or `.pdf` next to it when the user
   needs to share it. Native-only features (some effects, fonts) may differ in PowerPoint: render the PDF
   as the reference and tell the user if the `.pptx` is expected to reflow.
 - Save into the project directory or the path the user named, descriptive file name
   (`board-update-q3.deckcraft`). Report the full absolute path. `file.properties {title, author}`.
 - Experiments go to a temp dir and are deleted afterwards. Export formats only after acceptance.
+- Standalone `deckcraft-cli` (0.20.0 `--help`) is for work the user asked for or authorized outside the
+  MCP session, in a scratch directory, never a way around an MCP path refusal (section 0). Useful
+  forms: `run [--in FILE | --sample] --cmd 'slide.new={"layout":"titleOnly","title":"Q3"}'
+  [--cmd-file F] --save out.deckcraft [--export out.pdf|png|gif --export-params '{...}'] [--print]`
+  (`--cmd-file` takes one `id={json}` per line, `#` comments; a failed command stops the run and
+  saves nothing), `render FILE [--slide N | --all] [--scale S] [--edit] OUT`, `convert IN OUT`
+  (.deckcraft/.pptx/.pdf/.md/.png/.gif), `describe COMMAND`, `commands`, `info FILE`,
+  `render-transition FILE --slide N --t 0.25,0.5 OUT.png`. Exercised: `render`, `run --cmd-file
+  --export --export-params --print`, `convert` to .md, `info`, `describe file.export`;
+  `render-transition` only read from `--help`.
 
 ## 7. Top gotchas
 
@@ -225,7 +275,10 @@ A picture beats a JSON diff for aesthetics; JSON beats a picture for exact numbe
   `inspect_slide` and change per slide.
 - `slide.new` inserts after the current slide, not at the end.
 - `new_presentation` creates one title slide with empty placeholders; fill them or delete the slide.
-- A freshly inserted chart says "Chart Title": set `chart.options {id, title:null}` (or a real title).
+- A freshly inserted chart says "Chart Title" unless `insert_chart` got a `title`: pass one, or set
+  `chart.options {id, title:null}`.
+- `new_presentation` / `file.new` add another open deck instead of replacing the current one:
+  `file.close` the extra ones, `window.next` switches.
 - `format.*` with nothing selected does nothing useful: `edit.select {ids}` first (or run it right
   after inserting the shape, which is auto-selected).
 - Placeholder text alignment comes from the layout: the title slide's subtitle is centered while a

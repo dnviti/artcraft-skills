@@ -1,7 +1,8 @@
-# PdfCraft task map (tools verified in the headless session; ids 1-based pages, top-left points)
+# PdfCraft task map (tool names and params from `tools/list` of the installed 0.22.0; ids 1-based pages, top-left points)
 
-Load schemas first: ToolSearch `select:mcp__pdfcraft__<tool>,...`. Every tool except open/create/combine/
-batch/printers takes `doc`.
+Load schemas first: ToolSearch `select:mcp__pdfcraft__<tool>,...`, or on a `--compact` server `tool_search {name}` then
+`tool_call {name, arguments}`. Every tool except open/create/combine/batch/printers takes `doc`. Marked "(v0.23.1)":
+not in the installed 0.22.0 (`tools/list` of the official v0.23.1 binary).
 
 ## Session and files
 - `doc_open {path, password?}` -> {doc, pages, editable, encrypted}; `doc_create {from:"blank", pages, width, height}` |
@@ -21,8 +22,9 @@ batch/printers takes `doc`.
 - `doc_create_multiple` (several docs from files), `doc_batch {paths,out_dir,steps:[convert,ocr,optimize]}`
 
 ## Reading
-- `text_extract {pages?, rect?}`, `text_find {query, limit, start_page}` -> rects, `text_lines`, `text_paragraphs {page}`,
-  `text_word_count`, `text_fonts`, `doc_export_text {path}`
+- `text_extract {pages?, rect?, format?:"html"}`, `text_find {query, limit, skip, start_page, stop_at_limit}` -> rects, `complete`/`next`,
+  `text_lines`, `text_paragraphs {page}`, `text_word_count`, `text_fonts`, `text_styles`, `doc_export_text {path}`
+- `text_replace {find, replace, all?, case_sensitive?, whole_words?, pages?}` (paragraph rewrap, `skipped_by` for what it can't edit)
 - `page_render {page, dpi}` (PNG), `render_preview {page, max_side}`, `page_images`, `doc_export_images`, `doc_export_all_images`
 
 ## Editing content
@@ -34,9 +36,10 @@ batch/printers takes `doc`.
   `doc_background`, `doc_header_footer {header_left|center|right, footer_*, tokens <<1>> <<n>> <<Page 1 of n>>
   <<yyyy-mm-dd>> <<Bates Number#6#1#PREFIX#SUFFIX>>, shrink, replace, pages, margins}`, `doc_remove_marks {kind}`,
   `stamp_custom` / `comment_add {type:"stamp", stamp:"approved"}`
-- `link_add/edit/delete/list`, `links_from_urls`, `links_remove`; `bookmark_add {title, page, parent?, position?}`,
-  `bookmark_list/rename/move/delete/set_page/set_style`, `bookmark_from_structure`; `attachment_add {path}` /
-  `attachment_delete {name}`; `layer_set`
+- `link_add/edit/delete/list/open`, `links_from_urls`, `links_remove`; `bookmark_add {title, page, parent?, position?}`,
+  `bookmark_list/rename/move/delete/set_page/set_style/export/import/copy`, `bookmark_from_structure`,
+  `bookmark_from_text_styles {levels}` (after `text_styles`), `bookmark_suggest {doc}` (v0.23.1: proposes a tree, apply with
+  `bookmark_import`); `attachment_add {path}` / `attachment_edit` / `attachment_delete {name}`; `layer_set`
 
 ## Comments / review
 `comment_add {page, type: note|highlight|underline|strikeout|squiggly|replace|rectangle|oval|line|arrow|ink|textbox|stamp|
@@ -55,11 +58,12 @@ polygon|cloud|polyline|callout|caret|attachment, find|quads|rect|from/to|points|
 - `doc_flatten {comments?, fields?}`; `xfa_to_static`
 
 ## Redaction and privacy
-- `redact_mark {doc, rect+page | find | words[] | pattern: phone|email|credit-card|ssn|date | whole_pages, pages?, page?,
-  case_sensitive?, whole_words?, overlay?, code_set: foia|privacy-act + codes, fill?}`
-- `redact_apply {pages?}` (removes text, images, vectors, comments, fields under marks; internal verification may fail the call),
-  `redact_clear`
-- `doc_audit_redactions` (faux redactions + unapplied marks, per page with hidden text)
+- `redact_mark {doc, rect+page | find | words[] | pattern: phone|email|credit-card|ssn|date|iban | regex (+validate: luhn|mod97|iban) |
+  whole_pages, pages?, page?, case_sensitive?, whole_words?, overlay?, code_set: foia|privacy-act + codes, fill?}` (exactly one
+  selector per call)
+- `redact_apply {pages?}` (removes text, images, vectors, comments, fields under marks; internal verification may fail the call;
+  returns `save_as`, `still_holding`, `identification`), `redact_clear`
+- `doc_audit_redactions` (faux redactions: `covered-text`, `hidden-under-white`; plus `unapplied-mark`; fails closed on unreadable content)
 - `doc_hidden_info` / `doc_remove_hidden {categories?}`: metadata, attachments, comments, form-fields, hidden-text,
   hidden-layers, bookmarks, links-actions-scripts, private-data
 
@@ -73,8 +77,10 @@ polygon|cloud|polyline|callout|caret|attachment, find|quads|rect|from/to|points|
   (visual Fill & Sign marks, not cryptographic; `doc_save flatten_fill_sign:true` bakes them in)
 
 ## OCR / camera
-`ocr_status`, `ocr_recognize {pages?, dpi?, language:"en", skip_text_pages?}`, `ocr_recognize_files`,
-`page_enhance_camera`.
+`ocr_status`, `ocr_recognize {pages?, dpi?, language:"en", engine: ocrs|tesseract|auto, strategy: primary|confidence|rover,
+skip_text_pages?, force_ocr?, deskew?, denoise?, binarize?, auto_rotate?, region?, output_mode: searchable|editable, out?}`,
+`ocr_words {retain_review?}` + `ocr_review_apply {review, corrections}`, `ocr_dictionary`, `ocr_recognize_files`,
+`page_enhance_camera`, `page_enhance_scan {pages, level}`.
 
 ## Accessibility
 `accessibility_check {rules?, categories?, pages?, all?}` (all:true adds colour contrast), `accessibility_report {path}`
@@ -97,3 +103,12 @@ save), `doc_unprotect`, `doc_revisions`, `doc_open_revision`.
 ## Measure / other
 `measure_distance/perimeter/area/scale/info/list/export`, `action_list`/`action_run` (Action Wizard), `command_list`/
 `command_run`/`command_batch`.
+
+## Print production and other tools (schemas only; not exercised unless stated)
+`doc_printer_marks {trim, bleed, registration, color_bars, page_info, make_room}` (marks in the file; `doc_remove_marks kind:printer_marks`),
+`doc_fix_hairlines`, `doc_convert_colours {to: gray|rgb|cmyk}` (no ICC/press profile), `doc_backdrops`, `doc_bates_multi` (one Bates
+sequence over several files, `dry_run`), `doc_print {..., marks?, marks_weight?}` (marks: v0.23.1), `print_color_profiles`.
+Fonts: `text_font_files` (openly licensed faces), `text_font_import` -> `font_resource` for `text_edit`; `text_edit_layout` (measure a draft),
+`text_prepare` (make Form XObject text editable), `text_script` (super/subscript). Forms: `page_templates`, `page_template_spawn`,
+`page_template_set_hidden`, `form_focus`, `js_*`. Misc: `doc_rename`, `standards_remove_id`, `page_transition_set`, `view_reading_colors`,
+`model_add` (3D), `doc_batch {steps:[convert,ocr,optimize], dry_run}`, `doc_export_office` (.docx/.pptx/.html/.rtf/.md; `html_mode`).

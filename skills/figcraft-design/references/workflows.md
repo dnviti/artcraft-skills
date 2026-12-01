@@ -1,8 +1,9 @@
 # FigCraft workflows
 
-These recipes extend the four prompts that ship with the FigCraft MCP server
-(`crates/mcp/src/prompts.rs`: `mobile_screen`, `design_system`, `landing_page`, `prototype_flow`,
-Apache-2.0). They keep the original tool sequence and add the quality bar from SKILL.md. The
+These recipes extend the prompts that ship with the FigCraft MCP server (`mobile_screen`, `design_system`,
+`landing_page`, `prototype_flow`; v0.19.0 also has `design_review`, `fix_comments`, `watch_comments`,
+`implement_design`; the four adapted here come from `crates/mcp/src/prompts.rs`, Apache-2.0). They keep the original tool
+sequence and add the quality bar from SKILL.md. The
 default colours in the built-in prompts (#3B5BDB blue, #7048E8 violet) are placeholders: derive
 real ones from the brief.
 

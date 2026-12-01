@@ -1,9 +1,11 @@
-# DesignCraft command catalogue (installed build 0.14.0, 542 commands)
+# DesignCraft command catalogue (installed build 0.22.0, 570 commands; `designcraft-cli commands`)
 
-Always confirm with `list_commands {filter:"<text>"}` (the `params` doc is authoritative). Families by id prefix:
-object (59), file (37), table, type, style, layout, text, swatch, path, transform, selection, story,
-frame, find, toc, footnote, xref, index, book, links, layer, guide, hyperlink, bookmark, variables,
-preflight, color, anchored, snippet, math, spelling, hyphenation. Coordinates: points, y down, spread space.
+Always confirm with `list_commands {filter:"<text>"}` (the `params` doc is authoritative). Families by id prefix (count):
+object (60), type (44), table (43), file (43), layout (32), style (28), edit (19), text (17), path (15), swatch (13), xml (10),
+transform, links, layer, guide, data, book (10 each), story (9), note (9), select, place, library (8 each), variables, footnote,
+changes, article (6 each), xref, states, hyperlink, flex, find, endnote, document, condition, color, spelling (5 each), then
+list, index, conveyor, bookmark, anchored (4), toc, selection, hyphenation, ink, form, button, strokeStyle, font, tool, view,
+snippet, preflight, math, media, liquid, page and a few singles. Coordinates: points, y down, spread space.
 
 ## Documents and files
 `file.new {preset?: "Letter"|"A4"|..., intent?, units?, width?, height?, pages?, startPage?, facingPages?, columns?, gutter?,
@@ -14,11 +16,13 @@ margins?: n|{top,bottom,inside,outside}, bleed?, slug?, title?, primaryTextFrame
 `layout.documentSetup {width,height,pages,facingPages,margins,bleed,slug,adjustLayout}`.
 
 ## Export
-`file.exportPdf {path?, pages?, bleed?, marks?, standard?: none|x4|x1a|a2b, flatten?, spreads?, tagged?, compressImages?, title?, author?,
-pageLayout?, view?, bookmarksPanel?}`, `file.printBooklet {type: saddleStitch|twoUpConsecutive}`, `file.exportIdml`, `file.exportEpub`,
-`file.exportFixedEpub`, `file.exportHtml`, `file.exportPptx`, `file.exportText {format: txt|rtf|tagged}`, `file.exportXml`,
-`file.print {printer?, dryRun?}`, `book.exportPdf`. MCP: `export_png {page,path,scale}` (jpg by extension), `render_page`.
-CLI: `designcraft-cli validate-pdf FILE.pdf` (PDF/X-4 checks).
+`file.exportPdf {path?, pages?: "1-3,5"|[1,3] (1-based positions), bleed?, marks?: bool|{crop,bleed,pageInfo,weight,offset},
+standard?: none|x4|x1a|a2b, flatten?: high|medium|low|ppi, spreads?, tagged?, compressImages?, media?, title?, author?, created?,
+pageLayout?, view?, bookmarksPanel?, fullScreen?, advanceSeconds?}`, `file.printBooklet {type: saddleStitch|twoUpConsecutive,
+spaceBetween?}`, `file.exportIdml`, `file.exportEpub`, `file.exportFixedEpub`, `file.exportHtml`, `file.exportPptx`,
+`file.exportText {format: txt|rtf|tagged}`, `file.exportXml`, `file.exportBatch`, `file.exportPresets/saveExportPreset`,
+`file.print {printer?, dryRun?, ...file.exportPdf settings}`, `book.exportPdf`. MCP: `export_png {page,path,scale}` (jpg by extension), `render_page`.
+CLI: `designcraft-cli validate-pdf FILE.pdf [--standard x4|x1a]` (PDF/X checks), `designcraft-cli thumbnail FILE.designcraft OUT.png [SIZE]`.
 
 ## Pages, spreads, parents, sections
 `layout.pages.insert {count, after, parent}`, `.delete {pages}`, `.move {from,to}`, `.duplicateSpread`, `.applyParent {pages, parent}`,
@@ -52,6 +56,10 @@ Swatches: `swatch.create {name,color:"#rrggbb"|{c,m,y,k}|{gradient}}`, `swatch.o
 `table.get`, `footnote.insert/options/list`, `toc.generate {entries,title,page}`/`toc.update`/`toc.entries`, `xref.insert`, `index.addReference/generate`,
 `variables.define {name,type: custom|lastPageNumber|chapterNumber|fileName|creationDate|runningHeader}`/`insert`, `book.new/add/paginate/syncStyles/exportPdf`,
 `anchored.insert`, `hyperlink.create`, `bookmark.add`, `links.list/relink/embed/copyTo`, `snippet.export/place`, `math.insert {latex}`.
+Also in 0.22.0 (check with `list_commands`): variable data `data.source.select/data.merge/data.preview`, `xml.*` + `file.importXml`,
+`note.*` and `changes.*` (track changes), `article.*`, `endnote.*`, `condition.*` (conditional text), `states.*` (object states),
+`flex.*` and `liquid.*` (adaptive layouts), `library.*`, `conveyor.*`, `ink.options/ink.separations` (spot inks, plate preview),
+`form.*`/`button.*`/`media.*`/`page.transition` (interactive PDF), `strokeStyle.*`, `script.run`, `prefs.set`.
 
 ## Checks
 `preflight.run {minPpi}` -> `{errors, warnings, issues:[{severity,kind,message,item,page}]}` (overset, missing links, low resolution...),

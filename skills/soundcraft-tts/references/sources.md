@@ -30,15 +30,17 @@ versions, prices, quotas and voice names at the source before relying on them.
 | Polly API and limits | https://docs.aws.amazon.com/polly/latest/dg/API_SynthesizeSpeech.html, https://docs.aws.amazon.com/polly/latest/dg/limits.html |
 | Polly pricing | https://aws.amazon.com/polly/pricing/ |
 | ACX audio submission requirements | https://www.acx.com/help/acx-audio-submission-requirements/201456300 |
-| SoundCraft behaviour (import, chain, loudness, bounce, show and approve) | the `soundcraft-audio` skill in this repository |
+| SoundCraft behaviour (import, chain, loudness, bounce, show and approve) | the `soundcraft-audio` skill in this repository; re-checked on SoundCraft 0.21.0 (installed RPM, `soundcraft-cli mcp`) in December 2026 |
 | FilmCraft `tts.*` commands | the `filmcraft-video` skill in this repository (`references/command-catalog.md`) |
 
 ## Verified, inferred and unverified
 
-- Verified against the app (through the `soundcraft-audio` and `filmcraft-video` skills): SoundCraft has
-  no TTS command; its import formats; `session.new {name, sample_rate, bit_depth}`; `bounce_mix` returns
-  `lufs` and `true_peak_db`; MP3 export goes through ffmpeg; FilmCraft exposes `tts.voices/create/render`
-  and may need `tts.downloadVoices`.
+- Verified against the app (through the `soundcraft-audio` and `filmcraft-video` skills, and re-run on
+  SoundCraft 0.21.0 for the SoundCraft items): SoundCraft has no TTS command; its import formats
+  (an MP3 and a 24 kHz mono WAV imported, no engine involved); `import_audio` onto a track that does
+  not exist fails; `session.new {name, sample_rate, bit_depth}`; `bounce_mix` returns `lufs` and
+  `true_peak_db`; MP3 export goes through ffmpeg; FilmCraft exposes `tts.voices/create/render` and
+  may need `tts.downloadVoices`.
 - From documentation (not run here): package names and versions, Python version bounds, model sizes,
   sample rates, request limits, API call shapes, voice names, plan names and prices.
 - Inferred: RTX 50-series needing CUDA >= 12.8 builds; ElevenLabs Free being non-commercial.

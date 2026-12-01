@@ -38,12 +38,14 @@ extreme photos.
 ## 7. Batch web export
 `export {ids:[...], dir:"/abs/out/web", format:"jpeg", longEdge:2000, quality:85, colorSpace:"srgb", metadata:"copyright",
 naming:"{name}-web", conflict:"unique"}`; smaller twin: `format:"webp", longEdge:1200, quality:80`. Report the returned paths.
+Built-in presets cover common targets: `export {ids, dir, preset:"Instagram Feed"}`, `"Instagram Story / Reel"`, `"Web / Portfolio"`, `"Full Resolution Master"` (0.19+; list them with `export.presets`).
 
 ## 8. Print-ready file and proof
 `export {id, path:"/abs/out/p.tif", format:"tiff", bitDepth:16, colorSpace:"adobeRgb", longEdge:0, ppi:300}`;
 proof sheet: `export.contactSheet {path:"/abs/out/proof.pdf", ids, paper:"a4", columns:4, rows:5, captions:true}`.
 
 ## 9. One-off raw to JPEG, no library
+Standalone CLI work the user asked for (it needs no library and no MCP session; it is not a way around a refused MCP path grant):
 `lightcraft-cli render /abs/IMG.ARW -o /abs/out/IMG.jpg --set light.exposure=0.4 --set light.shadows=25 --preset lc.crisp-landscape --size 3000 --quality 90`
 (then Read a smaller render to check: `-o /scratch/preview.png --size 1400`).
 

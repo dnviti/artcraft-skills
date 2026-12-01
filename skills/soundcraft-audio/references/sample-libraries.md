@@ -4,11 +4,12 @@ Detail for SKILL.md section 3 "Sampled instruments". Catalogue sizes come from H
 Licences change: re-read the licence file that ships with each library before relying on it. Source pages
 are listed in `sources.md`.
 
-## What SoundCraft can load (installed build 0.14.0)
+## What SoundCraft can load (installed build 0.21.0)
 
 - Built-in instruments: `subtractive_synth` and `drum_synth` (both synthesised, no samples) and `sampler`
   (one audio file per track). There is **no SoundFont (SF2/SF3), SFZ or DecentSampler player and no LV2
-  hosting**. CLAP/VST3/AU instruments load with `mix.instrument {track, plugin:"clap:…"|"vst3:…"}`; list
+  hosting** (re-checked on 0.21.0: no such command or plugin among the 485 commands and the built-in
+  plugin list). CLAP/VST3/AU instruments load with `mix.instrument {track, plugin:"clap:…"|"vst3:…"}`; list
   them with `engine.clap_plugins {rescan:true}` / `engine.vst3_plugins {rescan:true}`.
 - Audio import: WAV, AIFF, FLAC, MP3, OGG, AAC/M4A, ALAC, CAF. MIDI: `file.import_midi {path, at}`,
   `file.export_midi {path, tracks}`.
@@ -137,11 +138,13 @@ only if the user asks, with the reason.
 - Per user: `~/.local/share/sounds/sf2/` (SF2/SF3 files) and `~/.local/share/sounds/sfz/<library>/`
   (one folder per SFZ/WAV library). Create a folder only when installing into it. System-wide:
   `/usr/share/soundfonts/` (package-managed; never write there yourself).
-- Route 1 reads samples through SoundCraft, so they must be inside an `--automation-read-root` (links
-  are resolved first, see "Sampler, verified live"). If the read root does not
+- Route 1 reads samples through SoundCraft, so, when the MCP has roots, they must be inside an
+  `--automation-read-root` (links are resolved first, see "Sampler, verified live"; re-checked on
+  0.21.0: a symlink pointing outside the read root is refused). If the read root does not
   contain `~/.local/share/sounds`, either install into a folder inside the read root (and record that
   path in the manifest) or ask the user to add `--automation-read-root ~/.local/share/sounds` to the MCP
-  server arguments; do not edit their configuration yourself. The CLI route has no roots.
+  server arguments; do not edit their configuration yourself, and do not use another interface to
+  load samples the MCP refused.
 - Route 2 does not need the root for the bank: fluidsynth reads the SF2 directly and writes its WAV into
   the project folder, which is inside the roots.
 

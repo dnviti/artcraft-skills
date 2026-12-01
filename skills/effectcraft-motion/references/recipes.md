@@ -55,9 +55,13 @@ rejected. Preview after each block with `render_frame`. Work on a saved `.ecproj
 ## 7. Render recipes
 - **Web MP4**: `renderQueue.add {format:"h264", output:"/abs/out/title.mp4", timeSpan:"comp", resolution:"full", bitrate:12000}` then
   `renderQueue.render {wait:true}`; `ffprobe` the result.
-- **Draft**: `effectcraft-cli render --project /abs/x.ecproj --comp Title --out /scratch/draft.mp4 --format h264 --resolution quarter --quality draft`.
+- **Draft**: `renderQueue.add {format:"h264", output:"/scratch/draft.mp4", resolution:"quarter", quality:"draft"}` + `renderQueue.render {wait:true}`
+  in the MCP session; standalone CLI work the user asked for: `effectcraft-cli render --project /abs/x.ecproj --comp Title --out /scratch/draft.mp4 --format h264 --resolution quarter --quality draft`.
+- **HEVC / AV1 delivery** (0.26.0 renders both with the built-in software encoder): `format:"hevc"` or `"av1"`, `profile:"main"|"main10"`,
+  `bitrate` or `rateControl:"quality"`; no alpha. Confirm with `renderQueue.formats` and `ffprobe` the result.
 - **Mezzanine for FilmCraft**: `format:"prores", proresProfile:"hq"` (opaque, mov) or `4444` for alpha, `audio:"auto"`.
-- **PNG sequence**: `--format png` into an empty folder (`seq_00000.png`...), `channels:"rgba"` for alpha.
+- **PNG sequence**: `--format png` into an empty folder (`seq_00000.png`...), `channels:"rgba"` for alpha; `tga` (24-bit, or 32-bit with alpha) and
+  `exr` (`exrCompression`, `exrBitDepth:"half"|"float"`) work the same way.
 - **GIF**: `format:"gif"`, small resolution (e.g. `resolution:"half"`), `loop:true`, low fps (12-15 via `frameRate`).
 - **Single still**: `comp.saveFrameAs {path:"/abs/poster.png", time:2.5}` or `render_frame {time, max_side:0, path}`.
 
@@ -74,5 +78,10 @@ the `.lottie` extension writes the zipped container. Re-import with `file.import
 ## 10. Batch many titles from a template
 Build one comp, expose Source Text/colour via `essential.setPrimary` + `essential.addProperty`, then
 `essential.exportTemplate {comp, path:"/abs/t.ectemplate"}`; per variant write `V.json` with the control values and run
-`effectcraft-cli render --template /abs/t.ectemplate --values /abs/V.json --out /abs/out/name.mp4` (or `render-frame` for stills).
+`effectcraft-cli render --template /abs/t.ectemplate --values /abs/V.json --out /abs/out/name.mp4` (or `render-frame` for stills; this is standalone CLI work, use it only when the user asked for shell work and not to bypass a confined MCP session).
 Check `essential.templateInfo {path}` for control ids.
+
+## 11. Bring in an After Effects project
+`file.importAep {path:"/abs/in.aep", dryRun:true}` returns the report of what would be lost (unmapped effects, expressions, layer features);
+only then `file.importAep {path, applySettings:true}` (add `allowLosses:true` once the user accepted the report). Effects without a counterpart arrive as
+placeholders (0.25.1 notes). Check each comp with a `render_frame {times:[...], columns:4}` contact sheet; the import itself was not exercised here (command docs and release notes).

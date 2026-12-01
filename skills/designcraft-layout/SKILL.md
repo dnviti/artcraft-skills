@@ -36,10 +36,20 @@ MCP tools (deferred: load schemas with ToolSearch, `+designcraft`, max_results 3
 `menu_list`, `ui_inspect`, `ui_set`, `dialog_set/confirm/cancel`. Resources:
 `designcraft://document`, `designcraft://commands`.
 
+- **Only the ArtCraft launcher's aggregated server (`craft-ai-mcp`) exposed?** Then the tools above are reached
+  through `craft_list_apps {}`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and
+  `craft_call_tool {app, tool, arguments}`: take DesignCraft's app id from `craft_list_apps`, always pass it as
+  `app` (search scoped to DesignCraft only), read the schema with `craft_describe_tool` before the first call of
+  each tool, and keep the command ids and params of this skill (`execute {command, params}` inside
+  `craft_call_tool`). If it answers that AI agents are turned off (launcher Settings › AI agents), tell the user:
+  that switch is theirs, never change it yourself. (Wrapper names and the "turned off" message: installed
+  `/usr/bin/craft-ai-mcp --stdio`; routing to designcraft was not exercised, the switch is off on this machine.)
+
 - **Every action is a command.** `list_commands {filter}` with a narrow filter (`"style."`, `"table."`,
-  `"layout."`, `"file.export"`, `"object."`). The catalogue is ~540 commands (185 KB): never call it
-  unfiltered. The `params` text is authoritative (`?` optional, `|` alternatives, `→` result);
-  unknown params are refused with a "did you mean" hint.
+  `"layout."`, `"file.export"`, `"object."`). The installed 0.22.0 catalogue is 570 commands (~207 KB as JSON):
+  never call it unfiltered. The `params` text is authoritative (`?` optional, `|` alternatives, `→` result);
+  unknown params are refused naming the key (v0.22.0 `docs/mcp.md`). Without MCP, `designcraft-cli commands
+  [FILTER]` and `designcraft-cli describe COMMAND` print the same catalogue.
 - **Coordinates**: points (72 pt = 1 in), y down, in **spread space**. On a single-page spread the
   page's top-left is (0,0); on a facing-pages spread the right page starts at x = page width.
   Letter 612x792, A4 595.28x841.89.
@@ -57,25 +67,31 @@ MCP tools (deferred: load schemas with ToolSearch, `+designcraft`, max_results 3
 `designcraft-cli mcp` can confine files to roots: `--automation-read-root DIR` / `--automation-write-root DIR`
 (repeatable; links followed). When the MCP is registered with roots, e.g.
 `claude mcp add --scope user designcraft -- /usr/bin/designcraft-cli mcp --automation-read-root DIR --automation-write-root DIR`,
-open/save/export/place work **under those folders only**. Outside them a call fails with
-`automation path rejected: outside the write roots <roots>: <path>`.
+open/save/export/place work **under those folders only**, and so do the files a document names (linked images,
+data sources, book chapters, a `Document Fonts` folder): a link that leads outside the read roots reads as a
+missing file. Outside the roots a call fails with `automation path rejected: outside the write roots <roots>: <path>`.
 
-- Preflight: save a first draft to the real destination early; if it is rejected, do not retry the
-  same path. Save to an allowed folder instead (the project dir, or a scratch dir inside a granted
-  root) and tell the user once; copying beyond the roots is done with plain `cp`/`mv`
-  in Bash after the fact.
-- Route without MCP roots: `designcraft-cli run --in FILE --cmd 'id={json}' --export OUT.pdf` and
-  `designcraft-cli script FILE|- --in F --save OUT --export OUT` run **unconfined** pipelines from Bash
-  (`--export` picks pdf/png by extension; `--page N`, `--scale S`, `--pdf-options JSON` apply to the
-  exports that follow; `--all-pages DIR`). To build a document from scratch there:
-  `printf 'file.new {"preset":"A5","pages":2}\nframe.create {...}\n' | designcraft-cli script - --save /abs/x.designcraft`.
-- Never edit the user's MCP configuration yourself; if the roots are missing or too narrow, ask the user
-  to add `"--automation-read-root","/abs","--automation-write-root","/abs"` to the MCP server args and restart Claude Code.
+- **A rejected path is a permission denial, not a bug to route around.** Do not retry the same path and do not
+  switch to a less restricted interface (`designcraft-cli run`/`script`, `mcp --connect PORT` to a running app,
+  the desktop app) to write or read where the grant forbids. Save to an allowed folder (the project dir, or a
+  scratch dir inside a granted root), tell the user once where the files are, and ask them to widen the roots if
+  the destination matters. Move or copy results elsewhere only when the user explicitly asks for that destination.
+- Never edit the user's MCP configuration yourself; if the roots are missing or too narrow, ask the user to add
+  `"--automation-read-root","/abs","--automation-write-root","/abs"` to the MCP server args (each flag may be
+  repeated for more folders) and restart Claude Code.
 - Placed images/fonts/text must live under a read root too. Use absolute paths.
-- `designcraft-cli mcp --connect PORT` bridges to a running app (`designcraft` started with a control
-  port) and is **not** confined by the roots.
+- **Standalone CLI work** is a separate route that exists only when the user asked for headless CLI work (no MCP
+  session, or a scratch directory they named): `designcraft-cli run --in FILE --cmd 'id={json}' --export OUT.pdf`
+  and `designcraft-cli script FILE|- --in F --save OUT --export OUT [--keep-going]` run **unconfined** by design
+  (`--export` picks pdf/png by extension; `--page N`, `--scale S`, `--pdf-options JSON` apply to the exports that
+  follow; `--all-pages DIR`). To build a document from scratch there:
+  `printf 'file.new {"preset":"A5","pages":2}\nframe.create {...}\n' | designcraft-cli script - --save /abs/x.designcraft`
+  (exercised on 0.22.0 in a scratch directory). Keep its files in that scratch directory and clean them up.
+- `designcraft-cli mcp --connect PORT` bridges to a running app (`designcraft --control PORT`); the app is not
+  confined by roots, and combining `--connect` with the root flags is an error (v0.22.0 `docs/mcp.md`). Use it
+  only when the user attached the app to this session on purpose.
 - **Never run `designcraft --help` or other flags on the app binary**: it treats `--help` as a file name
-  and opens the GUI. Use `designcraft-cli`, which has the CLI.
+  and opens the GUI (observed on an earlier build, not re-run). Use `designcraft-cli`, which has the CLI.
 
 ## 2. Workflow
 
@@ -88,7 +104,8 @@ open/save/export/place work **under those folders only**. Outside them a call fa
    always heavier than images; one accent colour per section; captions only in the outer margin).
    Scale down for a one-page flyer: one format, one constraint.
 2. **Document setup**: `new_document {preset|width,height, pages, facingPages, columns, gutter,
-   margins:{top,bottom,inside,outside}, bleed, intent}`. Print jobs: bleed 3 mm (9 pt) or 0.125 in (9 pt).
+   margins:{top,bottom,inside,outside}, bleed, slug, intent, title, binding:"rightToLeft" for Hebrew/Arabic books}`.
+   Print jobs: bleed 3 mm (9 pt) or 0.125 in (9 pt).
 3. **Grid and parents**: margins, columns, baseline grid, then parent pages (running heads, folios,
    background shapes) applied to pages.
 4. **Styles before content**: swatches, paragraph styles (Body, Headline, Deck, Kicker, Caption,
@@ -118,7 +135,8 @@ a 24-page magazine is parents, a style set, autoflowed stories and spread-by-spr
   (`leading:{kind:"points",value:13}`), headline sizes on a scale (e.g. 10/14/20/32/56); tracking
   slight negative on large sizes; line length 45-75 characters (a 2-column grid on A4/Letter at
   9.5-10 pt body is about right).
-- Check fonts exist: `font.list`; missing fonts fall back silently. Safe installed families seen here:
+- Check fonts exist: `font.list` reports the faces the document uses (empty on a new document; `matchStatus`
+  exact|styleSubstitute|missing, `source`, `restrictedLicence`), so run it after applying styles; missing fonts fall back silently. Safe installed families seen here:
   Liberation Serif/Sans/Mono; ask the user for brand fonts and check them. Liberation is a fallback,
   not a choice: when the brief is open, propose faces that suit the borrowed format and ask before
   installing any. Libre sources: Fontshare (ITF's own free licence), Velvetyne and Collletttivo
@@ -152,10 +170,10 @@ Check `overset` in the result and in `inspect_document`/`preflight.run`. Paste s
 (as a table) place via `file.place`, with `styleMap` to map imported styles to yours.
 
 **Images.** `place_image {path, x, y, width}` or `file.place {path, frame}`; fit with
-`object.fit {mode:"fillProportionally"|"fitProportionally"|"fitContentToFrame"}` and
+`object.fit {mode:"fillProportionally"|"fitProportionally"|"fitContentToFrame"|"centerContent"|"fitFrameToContent"}` and
 `object.fittingOptions`. Resolution: aim 300 ppi at placed size for print (preflight warns below
-`minPpi`); bleed images extend 9 pt past the trim. Text wrap: `object.textWrap {mode:"boundingBox"|"contour",
-offset}`. Captions: `object.caption {text,position}` or a caption frame in the Caption style. Don't use copyrighted images;
+`minPpi`); bleed images extend 9 pt past the trim. Text wrap: `object.textWrap {mode:"boundingBox"|"contour"|"jumpObject"|
+"jumpToNextColumn", offset}`. Captions: `object.caption {text,position}` or a caption frame in the Caption style. Don't use copyrighted images;
 use user-provided files or neutral placeholders. Colour: print = CMYK swatches (`swatch.create
 {name, color:{c,m,y,k}}`), screen = RGB; `color.convert` to check; avoid 4-colour black on text (use K only).
 
@@ -220,12 +238,17 @@ After each page or spread:
 - **Native**: `save_document {path:"/abs/name.designcraft"}` (a path without the extension gets it).
   Keep it as the master; descriptive names (`spring-issue-v2.designcraft`).
 - **Print PDF**: `file.exportPdf {path, bleed:true, marks:true, standard:"x4"|"x1a"|"a2b"|"none",
-  pages, tagged?, title, author}`; PDF/X-4 for modern RIPs, X-1a flattens to CMYK; check `warnings`;
-  `designcraft-cli validate-pdf FILE.pdf` runs the built-in PDF/X-4 checks (including unembedded fonts).
-  Screen PDF: omit bleed/marks, `tagged:true` for accessibility. Imposed booklet: `file.printBooklet`.
+  pages, tagged?, title, author}`; `marks` also takes `{crop,bleed,pageInfo,weight,offset}`; `flatten:"high"|"medium"|"low"|ppi`
+  rasterises transparency for x1a (non-X-1a presets keep live transparency); PDF/X-4 for modern RIPs, X-1a
+  flattens to CMYK; check `warnings`. `pages` counts **1-based positions** ("1" is the first page) while
+  `render_page`/`export_png` take 0-based indices. `designcraft-cli validate-pdf FILE.pdf [--standard x4|x1a]`
+  runs the built-in PDF/X checks (default: the file's own standard; unembedded fonts included; exercised: an x1a
+  file is `valid` for x1a and fails the x4 checks). Screen PDF: omit bleed/marks, `tagged:true` for
+  accessibility. Imposed booklet: `file.printBooklet`; several formats at once: `file.exportBatch`.
 - Other: `file.exportIdml` (round trip with InDesign), `file.exportEpub`/`file.exportFixedEpub`,
-  `file.exportHtml`, `file.exportPptx`, `file.exportText`, `export_png` (per page), `file.package
-  {dir, idml:true, pdf:true}` (document + Links + fonts for a printer).
+  `file.exportHtml`, `file.exportPptx`, `file.exportText`, `file.exportXml`, `export_png` (per page), `file.package
+  {dir, idml:true, pdf:true}` (document + Links + fonts for a printer). Variable data: `data.source.select` +
+  `data.merge`; separations preview: `ink.separations`.
 - Exports only after the user accepted (section 7), except the working PDF/PNG previews.
 - Report absolute paths. Do not leave test documents or scratch files; never delete the user's files.
 
@@ -254,11 +277,14 @@ the layout until it is saved and the real app is opened on it.
 
 ## 8. Top gotchas (more: `references/gotchas.md`)
 
-- When the MCP is registered with automation roots, file access is confined to them; anything else is rejected.
+- When the MCP is registered with automation roots, file access is confined to them; anything else is rejected,
+  and that is not a reason to switch to an unconfined interface.
 - Page-number marker is ``; `\u0018` renders as a box.
 - Overset text is silent unless you read it: check `overset`/`preflight.run` every time.
-- `render_page {page}` is 0-based; facing-pages spreads put the right page at x = page width.
-- `file.place ... autoflow:true` needs a text frame on a document page (`frame` id), not a bare rect.
+- `render_page {page}` is 0-based; `file.exportPdf {pages}` is 1-based; facing-pages spreads put the right page at x = page width.
+- `file.place ... autoflow:true` works from a text frame (`frame` id) and, in 0.22.0, from `page` + `rect` for a text file.
 - Autoflowed frames fill the page margins: keep footers/folios outside the margin box or on parents with room.
 - Item ids and story ids differ; copy the right one from the `frame.create` result.
+- Table commands: pass `table` (and `story` when a table id repeats) when nothing in the table is selected.
+- Story offsets (`get_story`, `text.select`, `find.find`) are UTF-8 byte offsets, not characters.
 - Do not run the `designcraft` binary with flags; use `designcraft-cli`.

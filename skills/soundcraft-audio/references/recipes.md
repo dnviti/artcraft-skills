@@ -1,7 +1,10 @@
 # SoundCraft recipes
 
 Steps are `{command, params}` for `execute`/`batch` (or `--cmd 'id={json}'` on the CLI). Work in a project folder
-inside the allowed roots; after every block run `inspect_session` and a short `bounce_mix` to read levels.
+inside the allowed roots (if roots are set); after every block run `inspect_session` and a short `bounce_mix` to read levels.
+Verified on 0.21.0 with a synth line: `midi.note_add` at `start_ticks:0, length_ticks:1920` on a 4 s clip bounced to a
+WAV with `lufs`, `peak_db`, `true_peak_db`, `seconds:4.0`; `bounce_mix {normalize:true}` of the same session read -5.96 LUFS
+(peak -0.1 dBFS), so `normalize` is not loudness.
 
 ## 1. Podcast / voice clean-up to -16 LUFS
 1. `new_session {name:"ep12", sample_rate:48000}`; `import_audio {path:"/abs/raw.wav"}` (track "raw" or rename with `track.rename`).

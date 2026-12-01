@@ -1,7 +1,7 @@
 # VectorCraft recipes
 
-Snippets are `command_batch` steps (`id` = command id or `draw_shape`/`draw_path`). Always render a
-preview after each block. Coordinates in pt; artboard top-left is (0,0).
+Snippets are `command_batch` steps (`id` = command id or `draw_shape`/`draw_path`; the standalone `vectorcraft-cli run`
+takes command ids only). Always render a preview after each block. Coordinates in pt; artboard top-left is (0,0).
 
 ## 0. Start a document
 ```json
@@ -26,8 +26,8 @@ preview after each block. Coordinates in pt; artboard top-left is (0,0).
 - Live area 2 px padding; strokes 2 pt, `cap:"round"`, `join:"round"`, no fill (`fill:"none"`); corner radius 2.
 - Draw with `draw_shape`/`draw_path` on whole/half coordinates, `stroke.set`, then
   `object.path.outlineStroke` when the set will ship as filled outlines.
-- Export: `export {format:"svg",range:"1-12"}` (one file per artboard) or `file.exportForScreens {folder,
-  formats:[...]}`; PNG sizes by `scale`.
+- Export: `export {path:"/abs/icons.svg",format:"svg",range:"1-12"}` (one file per artboard, `icons-Artboard-N.svg`,
+  `path` required) or `file.exportForScreens {folder,formats:[{format:"svg"},{format:"png",scale:2,suffix:"@2x"}]}`; PNG sizes by `scale`.
 
 ## 3. Badge / emblem with text on a path
 Ellipse (`draw_shape`), `add_text {text:"SINCE 1994 - SMALL BATCH - ",path:<id>,mode:"onPath",size:20}`,
@@ -56,7 +56,7 @@ at 200 % zoom (render `max_side:2048`). Only trace art the user owns or may use.
 
 ## 7. Business card / print piece
 `file.new {width:"3.5 in",height:"2 in",units:"Inches",name:"card"}`, `file.documentColorMode {mode:"cmyk"}`,
-`document.setup {bleed:0.125}` (inches in doc units), keep text >= 0.125 in from trim, text outlined at the
+`document.setup {bleed:9}` (bleed is in pt, 0..72: 0.125 in = 9 pt; `bleed:0.125` is 0.125 pt), keep text >= 0.125 in from trim, text outlined at the
 end, export `pdf` (all artboards) with `options` from `document.formats` (marks/bleed). Black text as
 `{c:0,m:0,y:0,k:100}`, big rich-black areas `{c:60,m:40,y:40,k:100}` sparingly.
 
@@ -65,7 +65,7 @@ end, export `pdf` (all artboards) with `options` from `document.formats` (marks/
 then recolour series with `select.same.fillColor` + `set_paint`, label with `add_text`. For real data
 visualisation guidance (colour, labels) follow the dataviz skill if available.
 
-## 9. Convert / batch without MCP
+## 9. Convert / batch without MCP (standalone CLI, only when the user asks for batch or conversion work)
 ```bash
 vectorcraft-cli convert in.svg out.pdf
 vectorcraft-cli convert logo.vectorcraft logo@2x.png --scale 2

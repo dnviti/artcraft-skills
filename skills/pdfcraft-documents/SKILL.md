@@ -20,11 +20,27 @@ does what, how to verify, and how to hand the file to the user**.
 
 ## 0. Ground rules for the tools
 
-The tools are deferred: load schemas with ToolSearch before calling (`select:mcp__pdfcraft__doc_open,
+Tool count depends on how the server starts (evidence: `tools/list` of the installed 0.22.0 and of the
+official v0.23.1 `pdfcraft-cli mcp`): the default lists **216 tools** (0.22.0; **217** in v0.23.1, which
+adds `bookmark_suggest`); `pdfcraft-cli mcp --compact` lists 17 (`doc_open`, `doc_info`, `doc_save`,
+`doc_close`, `page_render`, `text_extract`, `text_find`, `doc_combine`, `doc_split`, `edit_undo`,
+`command_list`, `command_run`, `command_batch`, `doc_inspect`, `render_preview`, `tool_search`, `tool_call`).
+Compact mode still runs every tool: `tool_search {query?, category?, name?}` (with `name` it returns the
+full `input_schema`), then `tool_call {name, arguments}` with the same arguments as the named tool.
+Claude Code may defer the schemas: load them with ToolSearch before calling (`select:mcp__pdfcraft__doc_open,
 mcp__pdfcraft__page_render,...`; a keyword query returns at most ~40 at a time, so select by name).
-There are ~170 tools; the registry commands (`command_list {filter}` -> `command_run {id, params}`,
-`command_batch {steps}`) map onto the same tools (`doc.compare` = `doc_compare`), so prefer the named
-tools. Unknown params are ignored with a warning: read `warnings`.
+The registry commands (`command_list {filter}` -> `command_run {id, params}`, `command_batch {steps}`) map
+onto the same tools (`doc.compare` = `doc_compare`), so prefer the named tools; an unfiltered `command_list`
+is ~68 KB (0.22.0), always pass `filter`. Unknown params are ignored with a warning: read `warnings`.
+
+- **Only the ArtCraft launcher's aggregated server (`craft-ai-mcp`) exposed?** Then the pdfcraft tools are
+  reached through `craft_list_apps {}`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and
+  `craft_call_tool {app, tool, arguments}`: take PdfCraft's app id from `craft_list_apps`, always pass it as
+  `app` (search scoped to PdfCraft only), read the schema with `craft_describe_tool` before the first call of
+  each tool, and use the tool names and arguments of this skill unchanged. If it answers that AI agents are
+  turned off (launcher Settings › AI agents), tell the user: that switch is theirs, never change it yourself.
+  (Wrapper names and the "turned off" message: installed `/usr/bin/craft-ai-mcp --stdio`; tool routing to
+  pdfcraft was not exercised because the switch is off on this machine.)
 
 - **Session model**: `doc_open {path, password?}` returns a **document id** (`doc`); every other tool
   takes it. `doc_create {from: blank|images|text}` makes an unsaved doc. `doc_list` shows open docs and
@@ -35,13 +51,26 @@ tools. Unknown params are ignored with a warning: read `warnings`.
   rects and `form_detect_fields` rects are **bottom-left** origin (PDF space); `doc_watermark offset_y`
   is up-positive. US Letter is 612x792, A4 595x842.
 - Page ranges are arrays (`pages:[1,3,5]`); `doc_combine` takes range strings (`"1-3, 6"`).
-- Text edited or added must be Western European (WinAnsi) in standard fonts (helvetica/times/courier)
-  unless the build has extra faces; unsupported characters draw as `?` (see `warnings`).
-- `render_preview {doc, page, max_side}` (PNG, default 1024) and `page_render {doc, page, dpi}`
-  (default 96, max 600) show what a page really looks like; neither changes the document.
-- Path confinement: the server may be started with read/write roots; a refused path says so.
+- Text edited or added: Western European (WinAnsi) in the standard fonts (helvetica/times/courier) is always
+  safe. Beyond that, per the tool schemas: `page_add_text` also draws Arabic, Hebrew or Thai when the build has
+  those faces (exercised on 0.22.0: Hebrew accepted, Cyrillic and Chinese refused with "the standard fonts can't
+  draw ..."); `text_edit` falls back to bundled faces (Japanese, and Inter for Latin/Greek/Cyrillic) when the
+  source font cannot show a character; `doc_create from:"text"` sets Cyrillic/Greek in Inter (exercised).
+  Characters no face can draw are refused or, in form fields and Fill & Sign text, saved and drawn as `?`
+  (read `warnings`).
+- `render_preview {doc, page, max_side}` (PNG, default 1024, max 4096) and `page_render {doc, page, dpi}`
+  (default 96, max 600) show what a page really looks like; neither changes the document. When a render is
+  approximate (content cut at a budget, fallback colour) a JSON part with `warnings` follows the image.
+- Path confinement: the server may be started with `--automation-read-root DIR` / `--automation-write-root DIR`
+  (and/or `--root DIR`); a refused path says `automation path rejected: outside the write root ...`. That is a
+  permission denial: do not route the same job through a less restricted interface (an unconfined server,
+  `pdfcraft-cli run`/`edit`) to get around it; save inside a granted folder and ask the user to widen the roots.
+  Standalone `pdfcraft-cli` work the user asked for, in a scratch folder, is a separate authorised route.
 - `pdfcraft-cli` (shell): `info`, `render`, `text`, `edit`, `combine`, `extract`, `split`, `audit`
-  (faux-redaction finder, non-zero exit if found), `check`, `batch`. Handy for independent checks.
+  (faux-redaction finder, non-zero exit if found), `check`, `batch`, `tools` (every tool with its JSON Schema),
+  `run <tool> key=value...` / `run --script steps.json [--report]` (steps `{"tool","args"}`; document ids are
+  per run, the first opened or created is 1) and `mcp`. Handy for independent checks and for reading a schema
+  without an MCP client.
 
 ## 1. Workflow
 
@@ -68,14 +97,16 @@ State the acceptance checklist before mutating; report at phase boundaries.
   `form-filled.pdf`). `doc_save` with `path` is a full rewrite to a new file (original untouched);
   `doc_save` **without** `path` saves in place (incremental update): do that only when told to.
   If the target name exists and the user did not ask to replace it, pick another name.
-- **Redaction must be applied AND verified**: `redact_mark` alone removes nothing. After
-  `redact_apply`, **save, reopen the saved file** and prove the content is gone (recipe in
+- **Redaction must be applied AND verified**: `redact_mark` alone removes nothing, and each call takes
+  exactly one selector (`rect`+`page`, `find`, `words`, `pattern`, `regex` or `whole_pages`): repeat the call
+  per selector. After `redact_apply`, **save, reopen the saved file** and prove the content is gone (recipe in
   `references/workflows.md` A): `text_find`/`text_extract` for each sensitive string, `doc_audit_redactions`
-  (must report zero findings), render and look, `doc_hidden_info` for metadata/comments/attachments/form
-  fields/hidden text that still carry the data, and optionally `pdfcraft-cli audit` + `pdftotext` on the saved
-  file. Never "redact" by drawing a black rectangle (`comment_add rectangle`, `page_add_*`) over text:
-  that is a faux redaction and the text stays extractable. Redaction is irreversible once saved;
-  say so, keep the unredacted original, and don't send/upload the original.
+  (must report zero findings; kinds `covered-text`, `hidden-under-white`, `unapplied-mark`), render and look,
+  the `still_holding` counts of the `redact_apply` result and `doc_hidden_info` for bookmarks, attachments,
+  comments, form fields, hidden text and metadata that still carry the data, and optionally `pdfcraft-cli audit`
+  + `pdftotext` on the saved file. Never "redact" by drawing a black rectangle (`comment_add rectangle`,
+  `page_add_*`) over text: that is a faux redaction and the text stays extractable. Redaction is irreversible
+  once saved; say so, keep the unredacted original, and don't send/upload the original.
 - **Sanitise on request** (`doc_hidden_info` shows categories; `doc_remove_hidden` removes them and
   flattens form fields). Remember metadata (Title, Author, XMP) can leak names.
 - **Signatures**: `sign_document` always saves to `out` and the document then shows the signed file.
@@ -121,20 +152,28 @@ State the acceptance checklist before mutating; report at phase boundaries.
   standard face closest to the existing type (`text_fonts`), its colours and its margins, not a stock
   grey diagonal "CONFIDENTIAL" in Helvetica, unless the user asks for exactly that.
 - **Merging/splitting**: `doc_combine {paths, pages?, out}` (ordered; keeps bookmarks, renames clashing
-  form fields); `doc_split {doc, every|before|bookmarks|max_mb, out_dir}`; `page_extract`.
-- **Text edits**: `text_paragraphs {page}` gives paragraph numbers and boxes; `text_edit {paragraph|line,
-  text, font, size, color}` rewraps in place with standard fonts; for scans OCR first. Edited text may not
-  match the original embedded font exactly: render and compare.
-- **Accessibility**: `accessibility_check` (32 rules) -> fix what can be fixed (`accessibility_fix`
+  form fields; images, .txt and, through an installed LibreOffice, Office files are converted to PDF first);
+  `doc_split {doc, every|before|bookmarks|max_mb, out_dir}`; `page_extract`.
+- **Text edits**: `text_replace {find, replace, all?, pages?}` rewrites matches inside their own paragraph
+  (keeps fonts/sizes, rewraps, nothing below moves: look for overlaps); it reports `skipped_by` for matches it
+  could not edit (scans, missing glyphs, form fields). `text_paragraphs {page}` gives paragraph numbers and
+  boxes; `text_edit {paragraph|line, text, font, size, color}` rewraps in place; for scans OCR first. Edited
+  text may not match the original embedded font exactly: render and compare.
+- **Accessibility**: `accessibility_check` (32 rules in 7 categories) -> fix what can be fixed (`accessibility_fix`
   title/primary-language/tab-order; `accessibility_set_alt` for figures; `accessibility_autotag_*` only for
-  simple untagged text-only/forms). The checker never certifies compliance: report failed and manual rules
-  honestly. Set the document Title (`doc_set_info`) and language.
+  simple untagged text-only PDFs: it tags headings H1-H6 by size and weight, and from v0.23.1 marks text
+  repeating at the top/bottom of pages as running header/footer artifacts and lists it in `running_text`).
+  The checker never certifies compliance: report failed and manual rules honestly. Set the document Title
+  (`doc_set_info`) and language.
 - **PDF/A**: `pdfa_verify` -> `pdfa_convert {level:"2b"|"3b"}` -> verify again; non-embedded fonts remain
   as unfixable findings.
 - **Size**: `doc_optimize {path, preset:"standard"|"mobile"}` or `doc_reduce {path}`; compare sizes, render
   to check legibility; signed documents are refused.
-- **OCR**: `ocr_status` first (English only); `ocr_recognize {pages, dpi}` adds invisible text over the scan;
-  verify with `text_find` and by spot-checking text vs image (OCR errors on numbers/names matter).
+- **OCR**: `ocr_status` first (language `en` only; engine `ocrs` is built in, `tesseract` only if installed:
+  `engine:"auto"` combines them); `ocr_recognize {pages, dpi}` adds invisible text over the scan (default
+  `skip_text_pages:true`; `output_mode:"editable"` + `out` writes a NEW file of visible text instead). To
+  inspect confidence first use `ocr_words` (suspects, `retain_review`) and `ocr_review_apply`. Verify with
+  `text_find` and by spot-checking text vs image (OCR errors on numbers/names matter).
 
 ## 5. Verify loop (mandatory)
 
@@ -169,8 +208,9 @@ so the user cannot see the result until you save it and open the real app on it.
 2. **Open PdfCraft on that file**, detached so it doesn't block:
    `setsid pdfcraft /abs/path/result.pdf >/dev/null 2>&1 &`
    (`pdfcraft [options] [files...]` is the desktop app, `/usr/bin/pdfcraft`, MIME `application/pdf`;
-   optional `--page N`, `--zoom 150`, `--theme dark`, `--new-window`. If a PdfCraft window is already
-   running, the file is passed to it.)
+   options seen in the 0.22.0 binary's `--help`: `--page N`, `--zoom 150`, `--layout continuous`,
+   `--theme dark`, `--two-paged`, `--new-window`. If a PdfCraft window is already running, the file is
+   passed to it unless `--new-window` is given.)
 3. **Stop and ask.** Give the full path (and the original's path, kept untouched) and ask the user to accept
    the result or describe changes. Never continue on your own: nothing is sent, uploaded, emailed, signed,
    deleted, replaced or exported to another format/handed to another tool before explicit acceptance.
@@ -191,5 +231,11 @@ so the user cannot see the result until you save it and open the real app on it.
 - `doc_protect` and `doc_remove_hidden` only apply at the next save (full rewrite).
 - `doc_compare {doc: newer, other: older}`: order matters.
 - Scans have no text: OCR before searching/redacting by text; `redact_mark rect` works without text.
-- Added text is limited to standard fonts/WinAnsi; others draw `?`.
+- Added text is limited to standard fonts/WinAnsi plus the faces named in section 0; anything else is refused or draws `?`.
 - Open docs stay in the session: close them and delete scratch files.
+
+## 9. Versions covered
+
+Checked against the installed **PdfCraft 0.22.0** (RPM; `tools/list`, schemas and the exercised runs marked
+"exercised") and the official **v0.23.1** release (tag notes, `docs/mcp.md`, source diff v0.22.0..v0.23.1 and
+its CLI binary). Differences between them are listed in `references/gotchas.md`, "Release differences".

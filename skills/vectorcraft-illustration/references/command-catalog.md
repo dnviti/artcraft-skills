@@ -1,24 +1,25 @@
-# VectorCraft command catalogue (installed build, ~810 commands)
+# VectorCraft command catalogue (v0.25.1: 1641 commands, 530 of them desktop-only `ui:true`)
 
-Confirm with `command_list {filter:"<text>", brief:true}`; read params by filtering on the exact id.
-Families by prefix: object (142), select (52), path (33), document (32), edit (30), text (29), file (28),
-layer (26), perspective (25), swatch (23), type (23), paint (22), symbol (19), graphicStyle (18), view,
-transparency, appearance (16), library, variable, brush, clipboard, artboard (12), dataset, links, shape
-(10), stroke (10), effect (8), charStyle, paraStyle, livePaint, color, graph, guide, imageTrace (6),
-recolor, pattern, pdf, webExport, assets, css, plugin.
+Confirm with `command_list {filter:"<text>", brief:true}` (also `menu:"Object > Path"`); read params by filtering
+on the exact id (commands with a schema also return `schema`/`inputSchema`). Largest families by prefix:
+object (164), ui (150), window (106), addon (100), view (89), file (88), select (86), type (72), text (48),
+document (40), path (37), edit (36), symbol (28), layer (27), perspective (26), swatch (24), paint (22),
+brush (21), artboard (19), plugin (19), graphicStyle/library/align (18), transparency/appearance/variable (17),
+stroke (15), links (15), shape (14), effect (14), imageTrace (13), dataset (12), charStyle (11); also guide,
+recolor, pattern, pdf, webExport, assets, css. Effect ids (`effect.list`) are not command ids.
 
 ## Documents and files
 - `file.new {preset?,name,width,height,units,orientation,artboards,artboardLayout:{layout,columns,spacing}}` -> `{index}`;
   `file.newPresets {category}`; `file.open {path}` / `open_file`; `file.close`; `document.activate {index}`;
   `file.save|saveAs|saveCopy|saveAsTemplate|newFromTemplate|revert`; `file.export` (= `document.export`);
-  `document.exportSelection`; `file.exportForScreens {folder,artboards,formats,prefix,zip}`;
+  `document.exportSelection`; `file.exportForScreens {folder,artboards,formats:[{format,scale?,suffix?}],prefix,zip}`;
   `document.exportForWeb`; `document.exportPdf` / `document.pdfSettings`; `document.exportDxf|exportEps`;
   `document.formats` (formats, extensions, read/write, options); `file.place {path,link,page,crop}`;
   `file.package`; `file.info`; `document.info`; `document.setup {units,bleed,gridColors,...}`;
   `document.setUnits`; `file.documentColorMode {mode:"cmyk|rgb",convert}`; `file.list {path}`.
 - Readable: vectorcraft, drawcraft, svg, svgz, pdf, ai, ait, eps, ps, dxf, emf, wmf, psd, psb, png, jpg,
   gif, webp, tiff, bmp, tga, afdesign/af/afpub. Writable: vectorcraft, vctemplate, svg, svgz, pdf, ai, eps,
-  dxf, emf, wmf, png, png8, jpg, webp, gif, tiff, bmp, tga, psd, txt.
+  dxf, emf, wmf, hpgl, cmx, png, png8, jpg, webp, gif, tiff, bmp, tga, psd, txt.
 - Inspect: `doc_inspect {depth,ids,kind,limit,offset}`, `document.find {name,kind,text,within,intersects,
   minWidth..}`, `document.node {id,summary,depth}`, `document.json` (whole model, big).
 
@@ -91,11 +92,18 @@ flatten`, `layer.template`, `layer.lockOthers|hideOthers|showAll|unlockAll`, `la
 
 ## Desktop-only (need the app attached, else error)
 `inspect_ui`/`ui_inspect`, `ui_screenshot` / `screenshot {window:true}`, `open_panel`, `invoke_menu`,
-`select_tool {tool: selection|directSelection|pen|rectangle|ellipse|...}`, `pointer_gesture`, `press_key`,
-`type_text`. Headless alternative for everything is a command.
+`select_tool {tool: selection|directSelection|pen|rectangle|ellipse|...}`, `pointer_gesture`, `press_key`
+(headless it runs the command bound to the shortcut), `type_text`, `answer_dialog`, and every command listed with
+`ui:true` (`view.*`, `window.*`, `file.newDialog`, ...). Headless alternative for everything is a command.
+Attach with `vectorcraft --control 7979` + `vectorcraft-cli mcp --connect 127.0.0.1:7979`.
 
-## Error messages seen
-- ``unknown command `add_text` `` (in `command_batch`): use `text.create`.
+## Error messages seen (0.25.1)
+- ``unknown command `add_text` `` (in `command_batch`, or `draw_shape` in `vectorcraft-cli run`): use `text.create` / `shape.*`.
+- `automation path rejected: outside the write root|read root <root>: <path>` -> a confined session and a path outside it or a relative path. A boundary, not a bug to route around.
+- `invalid parameters for <cmd>: unknown parameter `ids`; the command takes no parameters` (`type.createOutlines`, `object.path.outlineStroke`: select first).
+- `invalid parameters for document.exportForScreens: each format is an object {format, scale?, suffix?}`.
+- `render_preview: max_side must be an integer in 1..4096`.
+- `` `view.zoomIn` is a desktop UI command (ui: true) `` / `inspect_ui needs the desktop app` -> headless; attach with `--connect`.
 - Without `fill`/`stroke`, shapes get white fill and 1 pt black stroke (not an error, a trap).
 - SVG save warning: "SVG keeps the artwork but not everything a VectorCraft document holds (editable
   effects, symbols, swatches, styles): save as VectorCraft to keep it all editable".

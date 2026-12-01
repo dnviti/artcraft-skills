@@ -1,9 +1,9 @@
-# SoundCraft command catalogue (installed build 0.14.0, 482 commands)
+# SoundCraft command catalogue (installed build 0.21.0, 485 commands)
 
 Confirm with `list_commands {filter:"<text>"}` (authoritative `params` doc; `?` = optional). Run with
 `execute {command, params}` or `batch {calls:[{command,params}], keep_going}`. CLI: `soundcraft-cli run --cmd 'ID={json}'`.
-Families (by prefix): view 96 (UI only; useless headless), edit 94, track 66, event 35, options 35, clip 33,
-mix 29, setup 20, file 17, transport 13, session 11, automation 10, markers 6, engine 6, midi 6, video 3.
+Families (by prefix, observed 0.21.0): view 97 (UI only; useless headless), edit 94, track 66, event 35, options 35, clip 33,
+mix 29, setup 20, file 19, transport 13, session 11, automation 10, markers 6, engine 6, midi 6, video 3, app 1, audiosuite 1.
 
 ## MCP helper tools
 `new_session {name, sample_rate, template:blank|demo}`, `open_session {path}`, `save_session {path, replace}`,
@@ -20,7 +20,9 @@ timecode_start, name}`, `setup.main_format {format:stereo|LCR|Quad|5.1|7.1|7.1.4
 normalize, dither, fold_down}`, `file.bounce_stems {dir, ...}`, `file.export_clips {dir, clips, format}`,
 `file.export_midi {path, tracks}`, `file.export_session_text`, `file.export_sibelius` (MusicXML), `file.print_score`
 (SVG), `file.export_clip_groups`. Formats in: WAV/BWF/RF64, AIFF/AIFC, FLAC, MP3, MP2, Ogg Vorbis, AAC/M4A, ALAC,
-CAF, audio of MP4/MOV/MKV/WebM; out: WAV, AIFF, FLAC only. CLI: `soundcraft-cli info|convert|run|script|commands|describe|plugins`.
+CAF, audio of MP4/MOV/MKV/WebM; out: WAV, AIFF, FLAC only (`bounce_mix` format enum: wav, wave, bwf, aif, aiff, aifc, flac). `soundcraft-cli convert` also reads
+Opus, AC3/E-AC3 and MKA (an Opus file converted in a test). `file.import_aaf {plan, media_dir, selected, media?, mapping?}` imports an AAF as new tracks (0.21.0 release notes; params from `list_commands`; not exercised).
+CLI: `soundcraft-cli info|convert|run|script|commands|describe|plugins`.
 
 ## Tracks
 `track.new {count, format:mono|stereo|5.1.., kind:audio|aux|master|midi|instrument|vca|folder, name, timebase, instrument}`,
@@ -81,7 +83,7 @@ Never call: `transport.record`, `mix.record_arm`, `track.set_record_to_input_onl
   `channel_strip` (gate+comp+EQ in one).
 - `room_reverb` / `plate_reverb`: `mix` 0..100 (25), `pre_delay` 0..250 ms, `decay` 0.1..20 s (1.2), `size`, `damping` Hz, `diffusion`,
   `width`, `low_cut` Hz. `mod_delay`: `time`, `feedback`, `mix`, `mod_rate`, `mod_depth`, `lpf`.
-- Modulation: `chorus`, `flanger`, `phaser`, `auto_pan`, `ring_mod`. Harmonic: `saturator` (`drive`, `bias`, `tone`, `mix`, `output`), `lofi`
+- Modulation: `chorus`, `flanger`, `phaser`, `auto_pan`, `ring_mod`, `freq_shifter` (new in 0.21.0: `frequency` 0.01..5000 Hz (100), `mode` 0 Up/1 Down/2 Up&Down/3 Stereo, `feedback` 0..70 %, `mix` 0..100 %). Harmonic: `saturator` (`drive`, `bias`, `tone`, `mix`, `output`), `lofi`
   (`bits`, `sample_rate`, `noise`, `mix`), `rectifier`, `subharmonic`. Pitch: `pitch_shifter` (`semitones`, `cents`, `mix`), `time_shift`.
 - Utility: `gain` (-96..24 dB), `trim`, `invert`, `dc_offset_removal`, `signal_generator` (`waveform` 0..5, `freq` 20..20k, `level` -96..0 dB),
   `dither` (`bits`, `noise_shaping`).

@@ -20,7 +20,10 @@ All calls are MCP tools unless noted. Replace sheet names/ranges to fit.
 2. `insert.pivotTable {source:"Sales", rows:["Region"], columns:["Product"], values:[{field:"Revenue",
    func:"sum"}]}`; `insert.pivotChart {type:"column"}`; sort `pivot.sort`.
 3. KPI cells on a Summary sheet: `=SUM(Sales[Revenue])`, `=AVERAGE(Sales[Revenue])`,
-   `=XLOOKUP(MAX(...),...)` for top region.
+   `=XLOOKUP(MAX(...),...)` for top region, or read the pivot itself with
+   `=GETPIVOTDATA("Revenue", Sheet1!A3, "Region", "East")` (point it at the pivot's own sheet; the
+   pivot is on a new sheet before the data sheet, so check its name with `inspect_workbook`). A
+   distinct count is `values:[{field:"Customer", func:"distinctCount"}]` (0.20.0).
 4. Top-N: `filter {column:"F", top:{count:10}}`, or `=SORT(FILTER(...))`.
 
 ## C. Tracker with validation (tasks, status, due dates)
@@ -31,8 +34,9 @@ All calls are MCP tools unless noted. Replace sheet names/ranges to fit.
 - Summary: `=COUNTIFS(D:D,"Done")/COUNTA(D2:D500)`; table + slicer `insert.slicer {table, column:"Owner"}`.
 
 ## D. Import and clean external data
-1. `open_workbook {path:"data.csv"}` (use `file.open {csvAsText:true}` to keep IDs/zip codes as text), or
-   `data.getData {text|path}` into a table sheet.
+1. `open_workbook {path:"data.csv"}` (an Excel `sep=;` first line sets the delimiter; IDs and zip codes
+   such as `007` become numbers, so use `execute_command file.open {path, csvAsText:true}` to keep them as
+   text), or `data.getData {text|path}` into a table sheet.
 2. Clean: `data.removeDuplicates`, `edit.replace`, `formulas.convertToNumber`, `data.textToColumns`,
    TRIM/PROPER helper columns then paste values (`edit.pasteSpecial {what:"values"}`).
 3. Check: `formulas.errorChecking`, `edit.goToSpecial {kind:"blanks"}`.

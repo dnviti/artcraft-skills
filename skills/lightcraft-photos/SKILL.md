@@ -9,14 +9,16 @@ metadata:
 
 # LightCraft photos
 
-LightCraft is an open-source (alpha), non-destructive photo library and raw developer: library
+LightCraft is an open-source (alpha; this skill is verified against v0.22.0, release notes at
+github.com/storytold/lightcraft/releases/tag/v0.22.0 and the installed `lightcraft-cli` 0.22.0 from the RPM),
+non-destructive photo library and raw developer: library
 (albums, folders, stacks, ratings, flags, labels, keywords, smart search), develop (light, colour,
-curves, grading, detail, optics, geometry, masks, spots), presets/profiles, merge (HDR, panorama),
+curves, grading, detail, optics, geometry, masks, spots, lens blur), presets/profiles, merge (HDR, panorama),
 export (JPEG, PNG, TIFF, WebP, AVIF, JPEG XL, PSD flat, DNG, original + XMP), contact sheets, print
 layouts, slideshows. Edits are a list of settings stored in the *library catalog*; the original files
-are never rewritten. You drive it with the `lightcraft` MCP server (headless engine) or with
-`lightcraft-cli` from Bash. This skill says what to do, in what order, and how to hand the result
-to the user.
+are never rewritten. You drive it with the `lightcraft` MCP server (headless engine) or, when the user has
+asked for standalone shell work or a persistent library, with `lightcraft-cli` from Bash. This skill says what
+to do, in what order, and how to hand the result to the user.
 
 **A shoot deserves its own look, not the feed's.** Culling and organising are bookkeeping; the
 develop look is where you will drift to the preset average: one stock look pushed over every
@@ -32,14 +34,24 @@ chooses between, and a viewer who did not develop them. The photographer's own l
 MCP tools (names as `mcp__lightcraft__<tool>`): helpers `import`, `query_photos`, `select_photos`,
 `list_controls`, `get_develop`, `set_develop`, `apply_preset`, `crop`, `render_preview`,
 `render_photo`, `export`, `doc_inspect`, and the generic `list_commands` (= `command_list`),
-`run_command` (= `command_run`), `command_batch`. Every command is *also* a tool `cmd_<id with . as _>`
-(~376 of them, e.g. `cmd_photo_rate`): ignore those, use `run_command`. All tools are deferred: load the
+`run_command` (= `command_run`), `command_batch`. Unless the server is started with `--compact`, every
+command is *also* a tool `cmd_<id with . as _>` (407 of them in 0.22.0, e.g. `cmd_photo_rate`): ignore those,
+use `run_command`. `lightcraft-cli mcp --compact` lists only the 17 helper tools above (every command stays
+reachable through `run_command`); prefer it when registering the server. All tools are deferred: load the
 schemas you need with ToolSearch (`select:mcp__lightcraft__run_command,mcp__lightcraft__list_commands,...`
 or query `+lightcraft`, max_results 30) before calling them.
 
+- **Only the ArtCraft aggregate server is exposed** (`craft_list_apps`, `craft_find_tools {app,query}`,
+  `craft_describe_tool {app,tool}`, `craft_call_tool {app,tool,arguments}`)? Take the LightCraft app id from
+  `craft_list_apps`, scope every search to it (`craft_find_tools {app, query:"export"}`), read the schema with
+  `craft_describe_tool` and call the helpers and commands below through `craft_call_tool`. The Launcher's
+  "AI agents" switch must be on; if it is off, tell the user once and never flip it yourself. `timeoutSeconds` is
+  an optional per-call deadline (600 s by default, up to 3600 s): a call that overruns it makes the gateway stop that app's server, losing unsaved headless work, so save first and give long exports or merges a deadline that fits. The four aggregate
+  schemas come from the installed Launcher's `craft-ai-mcp --stdio`; the pass-through of this app's tools
+  was not exercised here (switch off).
 - **Discover before guessing.** `list_commands {filter:"mask."}` (or `"keyword."`, `"album."`,
   `"export."`) returns id, label, `params` doc, `enabled`/`disabled_reason`. Never call it unfiltered
-  (376 commands). The `params` doc is authoritative; the installed build (0.15.x) can differ from docs.
+  (407 commands in 0.22.0). The `params` doc is authoritative; the installed build can differ from docs.
 - **Photos are integer ids.** Most develop commands act on the **active** photo (`select_photos
   {ids, active}`); `set_develop`/`crop`/`export` with an explicit `id` make that photo active and
   replace the selection. `get_develop`, `render_photo`, `render_preview` don't change the selection.
@@ -54,8 +66,8 @@ or query `+lightcraft`, max_results 30) before calling them.
 
 ## 1. Library, persistence and file access: check this first (critical)
 
-Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp` (no `--library`).
-Findings from the installed build (0.15.0):
+Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp --compact` (no `--library`).
+Findings from the installed build (0.22.0 probes on disposable libraries):
 
 - **No `--library` means an in-memory session** (`library.info` -> `"persistent": false`). Imports,
   ratings, keywords and develop settings **vanish when the MCP server exits**. Fine for a one-off
@@ -68,17 +80,23 @@ Findings from the installed build (0.15.0):
   not ask for**: ask where the library should live, or whether the user already has one
   (`~/Pictures/LightCraft Library`, or the last one the app opened). Tests and scratch work use a
   library in a temp dir.
-- **A library can be open in one process only** (lock file; the error says "already open in ...").
-  So an MCP session started with `--library` blocks the CLI and the desktop app on that library, and
-  the other way round. To work with a library the app has open, the app must run with `--control PORT`
-  and the MCP/CLI must connect with `--connect 127.0.0.1:PORT` (not how the MCP is registered by default, so use
-  the CLI route, below, when the user wants the library seen in the app).
+- **A library can be open in one process only** (lock file). With an MCP started with `--library DIR`, a
+  `lightcraft-cli run --library DIR` failed with "This library is already open in lightcraft-cli 0.22.0 (process N
+  on this computer). Close it there first." So an MCP session started with `--library` blocks the CLI and the
+  desktop app on that library, and the other way round. To work with a library the app has open, the app must
+  run with `--control PORT` and the MCP/CLI must connect with `--connect 127.0.0.1:PORT` (not how the MCP is
+  registered by default, so use the CLI route, below, when the user wants the library seen in the app). 0.22
+  writes a library only to the folder it was opened from (release notes).
 - **File access**: unlike PhotoCraft there are no automation roots: any path the OS user can read or
   write works (imports, `export path`, `dir`). Writes outside what the user can write give an OS
-  "Permission denied". `export` refuses to overwrite a catalogued original or its XMP sidecar.
-  Relative paths resolve against the server's working directory: always pass absolute paths.
-- Headless runs write nothing in `~/.config` or `~/.cache` (verified); settings folders only come from
-  the desktop app (`LIGHTCRAFT_CONFIG_DIR` relocates it).
+  "Permission denied". `export` refuses to overwrite a catalogued original or its XMP sidecar (`export.checkTarget`,
+  0.15 finding, not re-run). Relative paths resolve against the server's working directory: always pass absolute paths.
+  If the MCP client or host denies a path (a permission or sandbox grant), that is the user's boundary: use a
+  permitted folder and tell the user once. Do not switch to `lightcraft-cli` or another interface only to get
+  around a refused grant. The CLI route below is for persistence the user wants, or standalone shell work they asked for.
+- Headless runs write nothing in `~/.config` or `~/.cache` (re-verified on 0.22.0: no file there changed after
+  `run --demo`, `run --library` and `mcp` probes); settings folders only come from the desktop app
+  (`LIGHTCRAFT_CONFIG_DIR` relocates it).
 - **XMP sidecars** are the only thing written next to originals, and only if auto-write is on
   (`library.xmpPreferences {autoWrite}`, off by default in a fresh library) or on request
   (`photo.saveMetadataToFile`). Ask before writing sidecars into the user's photo folders.
@@ -175,15 +193,22 @@ Order of operations (matches how the pipeline reads best and avoids fighting you
    negative `light.highlights` (edge-aware, no halos) rather than lowering exposure.
 4. **Colour**: vibrance before saturation (vibrance protects skin); targeted work with the 8-band
    `mixer.*`; looks with `grading.*` (shadows/midtones/highlights wheels) or a preset at a reduced
-   `amount` (presets scale 0..200 %: `apply_preset {preset:"lc.teal-orange", amount:60}`).
+   `amount` (presets scale 0..200 %: `apply_preset {preset:"lc.teal-orange", amount:60}`). Since 0.19 a preset
+   changes only the settings it names (a `light.exposure` of 0.9 survived `lc.cinematic` at 60 % in a 0.22.0
+   probe) and, per the 0.22 notes, Amount also blends curves, fades, profiles and switches.
 5. **Local**: masks (`mask.add {kind:"linear|radial|brush|sky|subject|background|luminanceRange|
    colorRange"}` then `mask.adjust {id, values:{exposure,...}}`; combine with `mask.addComponent {op:
-   add|subtract|intersect}`, `mask.invert`; paint with `mask.brushStroke {points,size,feather,erase}`; Object/Describe kinds need an optional SAM 3 model that is
-   not bundled: they fail without it, tell the user instead of retrying). Spots: `spot.findDust`,
-   `spot.add {mode:"remove|heal|clone|fill", points, size}`; `redeye.add`.
+   add|subtract|intersect}`, `mask.invert`; paint with `mask.brushStroke {points,size,feather,erase}`; Object/Describe kinds, and
+   `lensBlur.findSubject`, need the optional SAM 3 model (about 3.4 GB, Meta SAM License): on this RPM `segment.model.status`
+   shows `installed:false` and `mask.add kind:"object"` fails with "The SAM 3 model is not installed", so tell the user instead of retrying;
+   downloading needs `segment.model.download {acknowledged:true}` after the user agrees (`segment.model.status` showed `mirrors:0` here;
+   `lightcraft --help` names `LIGHTCRAFT_SAM3_MIRRORS` for mirrors and `LIGHTCRAFT_SAM3_DIR` for a local model folder). Spots: `spot.findDust`,
+   `spot.add {mode:"remove|heal|clone|fill", points, size}`; `redeye.add`. Lens Blur (0.21): `lensBlur.amount|boost|transition` controls,
+   `lensBlur.brushStroke {mode:"focus"|"blur", points}`.
 6. **Effects and detail last**: clarity/texture/dehaze sparingly, then sharpening and noise reduction
    judged at 100 % crops (`render_preview` is downscaled; sharpening at full size is only visible in
-   an export), then vignette/grain as style.
+   an export; `enhance.denoise` for raws uses the built-in BM3D denoiser when no model is selected: 0.19 notes and
+   `denoise.status` -> `model: builtin`, not rendered here), then vignette/grain as style.
 7. **B&W**: `develop.treatment {bw:true}` then `bw.*` mix (darken skies with `bw.blue` negative) and
    grading for toning.
 - **Sync across a shoot**: develop one hero photo, `develop.copy {groups}` / `develop.paste {ids,
@@ -236,8 +261,9 @@ After each major step:
   - Archive/hand-off to other apps: `format:"original"` (copy + XMP sidecar with the edits), `dng`
     (raw as DNG with edits embedded), `rendereddng` (baked 16-bit float DNG), `psd` (flat).
   - Default size when none is given is long edge 3000; `longEdge:0` is full resolution; `dontEnlarge`
-    defaults to true. `limitKb` fits a JPEG under a size. Presets: `export.presets` (e.g. "JPEG
-    (Small)" 2048 q85, "JPEG (Large)" full q92, "Original + Settings").
+    defaults to true. `limitKb` fits a JPEG under a size. Presets: `export.presets` (0.22.0 lists "JPEG
+    (Small)" 2048 q85, "JPEG (Large)" full q92, "Original + Settings", "DNG", "Instagram Feed", "Instagram Story / Reel",
+    "Web / Portfolio", "Full Resolution Master"). 0.22 notes: Lanczos-3 downscale and a Gaussian luma unsharp mask for crisper exports.
   - Batch: `dir` with `naming:"{name}-web"` (tokens `{name} {seq:3} {date:%Y%m%d} {title} {camera}
     {rating}`...), `conflict:"unique"` (default) | `overwrite` | `skip`. Result lists every file with
     size and dimensions: report absolute paths.
@@ -296,8 +322,10 @@ so the user cannot see the work until the real app opens the library it was save
 - `develop.auto` and presets are starting points; judge the preview and back off.
 - Raw support is uneven (see the app's raw parity notes): some cameras fall back to a neutral matrix or
   embedded JPEG preview (`previewOnly` in `query_photos`); tell the user instead of promising raw quality.
-- Object/Describe masks, face detection/recognition and AI denoise need optional models that are not
-  installed; do not trigger downloads (`*.models.download`, `segment.model.download`) without asking.
+- Object/Describe masks and Lens Blur subject finding (SAM 3), face detection/recognition (YuNet and recognition
+  models, `faces.models.download`) and AI Defringe (`aiDefringe.models.install`) need optional models that are not
+  installed; do not trigger downloads (`faces.models.download`, `segment.model.download`) without asking. AI Denoise
+  has a built-in denoiser (`denoise.status` -> `builtin`), so no download is needed for it.
 - `edit.undo` undoes the last action of any kind (ratings, metadata, albums, crop, develop): check the
   undo label in `doc_inspect` before undoing.
 - `photo.moveToFolder`, `folder.create`, `photo.duplicate`, `photo.rename` and merges write to disk

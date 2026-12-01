@@ -1,11 +1,15 @@
-# LightCraft command catalogue (installed build 0.15.0, 376 commands)
+# LightCraft command catalogue (installed build 0.22.0, 407 commands)
+
+Verified against LightCraft v0.22.0 (github.com/storytold/lightcraft/releases/tag/v0.22.0 and the 0.16-0.21.1 release notes)
+and the installed `lightcraft-cli` 0.22.0 (`commands --json`, MCP `tools/list`, probes on disposable libraries).
 
 Always confirm with `list_commands {filter:"<text>"}` (the `params` doc is authoritative; `?` = optional,
 `→` = result). Run with `run_command {command, params}` or `command_batch {steps:[{id,params}],
 stop_on_error}` (in order, not atomic). CLI: `lightcraft-cli run [--library DIR] ID key=value ...`.
-Families by prefix: library 47, photo 43, mask 31, develop 29, faces 21, keyword 20, print 20, denoise 16,
-album 15, slideshow 15, stack 11, preset 9, crop 7, curve 7, spot 7, export 7, metadata 7, folder 6,
-label 6, version 5, history 5, beforeAfter 5, segment 4, merge 4, filter 4, profile 3, redeye 3, app 3.
+Families by prefix: library 48, photo 45, mask 31, develop 29, print 24, keyword 23, faces 21, denoise 16,
+album 15, slideshow 15, stack 11, preset 10, aiDefringe 9, spot 7, metadata 7, export 7, curve 7, crop 7, label 6,
+folder 6, version 5, segment 5, history 5, beforeAfter 5, merge 4, filter 4, profile 4, app 4, profiles 3,
+lensBlur 3, redeye 3, prefs 2, pointColor 2, lens 2, geometry 2, edit 2, catalog 2, activity 2.
 
 ## MCP helper tools (shortcuts over commands)
 - `import {paths, mode:add|copy|move, destination, organize, rename, album, onDeleted}` -> `{imported, duplicates, failed, scanned, sidecars}`.
@@ -65,8 +69,8 @@ label 6, version 5, history 5, beforeAfter 5, segment 4, merge 4, filter 4, prof
 - Presets: `presets.list` (ids `lc.warm-glow`, `lc.teal-orange`, `lc.faded-matte`, `lc.warm-film`, `lc.bw-high-contrast`,
   `lc.bw-selenium`, `lc.crisp-landscape`, `lc.golden-hour`, `lc.soft-skin`, `lc.moody`, `lc.cinematic`, `lc.neon-night`,
   `lc.autumn-gold`, `lc.cross-process`... 41 built in, groups Color, Film, B&W, Landscape, Portrait, Style, Urban,
-  Food, Seasons, Vintage), `preset.apply {id, amount 0..200, ids}` (or helper `apply_preset {preset}`),
-  `preset.create {name, group, groups}`, `preset.update/rename/delete/favorite/export/import {paths}` (.lcpreset, XMP,
+  Food, Seasons, Vintage), `preset.apply {id, amount 0..200, ids}` (or helper `apply_preset {preset}`; changes only the
+  settings the preset names, 0.19), `preset.create {name, group, groups}`, `preset.update/rename/delete/favorite/export/import {paths}` (.lcpreset, XMP,
   .lrtemplate).
 - Control ids by section (min..max):
   - light: `light.exposure` -5..5 (EV), `light.contrast|highlights|shadows|whites|blacks` -100..100.
@@ -79,7 +83,7 @@ label 6, version 5, history 5, beforeAfter 5, segment 4, merge 4, filter 4, prof
   - grading: `grading.<shadows|midtones|highlights|global>.<hue 0..360|sat 0..100|lum -100..100>`,
     `grading.blending` 0..100, `grading.balance` -100..100.
   - detail: `detail.sharpenAmount` 0..150, `.sharpenRadius` 0.5..3, `.sharpenDetail|Masking` 0..100,
-    `detail.nrLuminance|nrDetail|nrContrast|nrColor|nrColorDetail|nrColorSmoothness` 0..100, `enhance.denoise` (AI, needs model).
+    `detail.nrLuminance|nrDetail|nrContrast|nrColor|nrColorDetail|nrColorSmoothness` 0..100, `enhance.denoise` 0..100 (AI Denoise for raws; built-in BM3D denoiser when no model is chosen, `denoise.status`), lens blur `lensBlur.amount|boost|transition` 0..100.
   - optics: `optics.distortion|vignetting|caRed|caBlue` -100..100, `optics.defringePurple|Green` 0..20, profile amounts 0..200.
   - geometry: `geometry.vertical|horizontal|aspect|offsetX|offsetY` -100..100, `geometry.rotate` -10..10,
     `geometry.scale` 50..150, `crop.angle` -45..45. calibration: `calibration.*` -100..100.
@@ -92,7 +96,7 @@ label 6, version 5, history 5, beforeAfter 5, segment 4, merge 4, filter 4, prof
 ## Masks and spots
 - `mask.add {kind:brush|linear|radial|sky|subject|background|luminanceRange|colorRange|object|prompt, name,
   start/end (linear), center/rx/ry/angle/feather (radial), lo/hi (ranges)}` -> `{activeMask: id}`.
-  `object`/`prompt` need the optional SAM 3 model.
+  `object`/`prompt` need the optional SAM 3 model (`segment.model.status`; absent here, `mask.add kind:object` fails with "The SAM 3 model is not installed").
 - `mask.addComponent {id, op:add|subtract|intersect, kind, ...}`, `mask.brushStroke {id, points, size, feather, flow,
   density, erase, autoMask}`, `mask.adjust {id, values:{exposure, contrast, highlights, shadows, whites, blacks, temp, tint,
   texture, clarity, dehaze, hue, saturation, sharpness, noise, moire, defringe, color_hue, color_sat, amount}}`,
@@ -100,6 +104,8 @@ label 6, version 5, history 5, beforeAfter 5, segment 4, merge 4, filter 4, prof
   `mask.effects/applyEffect/saveEffect` (reusable local-adjustment presets).
 - Spots: `spot.findDust {sensitivity}`, `spot.findBlemishes`, `spot.add {mode:remove|heal|clone|fill, points:[[x,y]],
   size, feather, opacity, source}`, `spot.update/delete/refreshSource`; `redeye.add`, `redeye.catchlight`.
+- Lens Blur (0.21): `lensBlur.brushStroke {mode:focus|blur, points, size, feather, flow, amount, erase, autoMask}`, `lensBlur.brushReset {mode?}`,
+  `lensBlur.findSubject` (uses SAM 3). AI Defringe (`aiDefringe.make/toggle/status`) needs an installed defringe model (`aiDefringe.models.install {path, model, acknowledged:true}`).
 
 ## Merge
 `merge.hdr {ids, align, deghost, autoSettings, stack, preview}`, `merge.panorama {ids, projection, boundaryWarp, autoCrop,
@@ -111,15 +117,19 @@ longEdge|shortEdge|width+height(+fit)|percent|megapixels, dontEnlarge, quality 1
 proPhoto|rec2020, bitDepth (PNG 8|16, TIFF 8|16|32, PSD 8|16, AVIF 8|10, JXL 8|16), ppi, metadata:all|allExceptCamera|
 copyright|none, naming, destinationMode:specificFolder|sameAsOriginal (+subfolder), conflict:unique|overwrite|skip,
 sharpening options, watermark options, hdr, hdrTransfer:pq|hlg, jxlLossless, jxlEffort, dngCompression}` ->
-`{files:[{path, bytes, width, height, sidecars}]}`. `export.presets`, `export.savePreset {name, params}`,
+`{files:[{path, bytes, width, height, sidecars}]}`. Also `sharpen:none|screen|matte|glossy` and `sharpenAmount:low|standard|high` (output sharpening), `addToPhotos`/`photosAlbum` (macOS only). `export.presets` (8 built in on 0.22.0: JPEG (Small), JPEG (Large), Original + Settings, DNG, Instagram Feed, Instagram Story / Reel, Web / Portfolio, Full Resolution Master), `export.savePreset {name, params}`,
 `export.checkTarget {path}`, `export.contactSheet {path, ids, paper:a4|letter, landscape, columns, rows, captions}`
 (<=1000 photos, 100 pages), print: `print.get/set/reset`, `print.cell.add/move/resize`, `print.layout.autoLayout`,
 `print.template.*`, `print.exportPdf {path}`; slideshows: `slideshow.*` (`slideshow.export`).
 CLI one-shot: `lightcraft-cli render IN -o OUT [--set CONTROL=VALUE] [--settings FILE|.lcpreset] [--preset ID] [--size N]
-[--quality Q] [--opt KEY=VALUE]` (jpg/png/tif/webp/avif/jxl/psd/dng by extension, no library needed).
+[--quality Q] [--opt KEY=VALUE]` (jpg/png/tif/webp/avif/jxl/psd/dng by extension, no library needed). Other CLI verbs (0.22.0 `--help`):
+`run --demo|--library DIR|--import PATH|--connect [ADDR]|--script FILE|--keep-going`, `mcp [--demo|--library DIR|--connect [ADDR]|--compact]`,
+`merge hdr|panorama|hdr-panorama|hdr-batch FILES`, `snapshot` (headless UI PNGs), `commands [--json]`, `controls [--json]` (126 develop controls),
+`calibrate`, `synth-merge`, `denoise-serve` (AI Denoise tiles for other computers; plain TCP, token env). `library.importLightroom {path:.lrcat|backup .zip, updateExisting}` imports a Lightroom catalog (0.21 reads backup zips).
 
 ## Optional models (not installed here, do not download unasked)
-`segment.model.*` (SAM 3, Object/Describe masks), `faces.*` (detection, People), `denoise.*` (AI denoise).
+`segment.model.*` (SAM 3, about 3.4 GB: Object/Describe masks, Lens Blur subject), `faces.models.*` and `faces.detect` (YuNet detector and recognition models), `aiDefringe.models.*`;
+`denoise.*` works with the built-in denoiser (`denoise.status` -> `model:{id:builtin}`) and optional models.
 
 ## Desktop-only / attached mode
 `lightcraft --control PORT` serves a JSON-lines channel; `lightcraft-cli mcp --connect 127.0.0.1:PORT` (and

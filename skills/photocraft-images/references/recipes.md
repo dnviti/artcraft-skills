@@ -1,11 +1,11 @@
 # PhotoCraft recipes
 
 All snippets are `{id, params}` steps for `command_batch` (MCP) or `--cmd ID --params 'JSON'` pairs
-(CLI route, `photocraft-cli run proj.pcraft ... --out proj.pcraft --in-place`). Verify with a preview
+(standalone CLI mode when the user asked for it, `photocraft-cli run proj.pcraft ... --out proj.pcraft --in-place`). Verify with a preview
 after each block. Work on a `.pcraft` copy, never the original.
 
 ## 1. Quick enhance a flat photo (non-destructive)
-1. `layer.select {name:"Layer 0"}` (or the Background) so the base is active.
+1. `layer.select {name:"Background"}` (a JPG; a PNG's base is "Layer 0": read `doc_inspect`) so the base is active.
 2. `layer.newAdjustmentLayer.levels {inBlack:6,gamma:1.08,inWhite:246}`; rename "Levels"
 3. `layer.newAdjustmentLayer.vibrance {vibrance:25,saturation:-3}`; rename "Vibrance"
 4. `layer.newAdjustmentLayer.curves {points:[[0,0],[64,58],[192,200],[255,255]]}` for gentle S-curve.
@@ -23,8 +23,10 @@ Preview; compare with the original; back off anything that clips skin or sky.
 
 ## 3. Cut out a subject / replace background
 1. `select.subject` (or `layer.removeBackground`), inspect coverage.
-2. `select.modify.smooth {radius:2}`, `select.modify.contract {radius:1}`, `select.modify.feather {radius:0.8}`.
-3. `layer.layerMask.revealSelection` on the photo layer; `select.deselect`.
+2. `select.modify.smooth {radius:2}`, `select.modify.contract {radius:1}`, `select.modify.feather {radius:0.8}`
+   (each needs a selection; `select.subject` reports the bounds it found).
+3. `layer.layerMask.revealSelection` on the photo layer. It consumes the selection (do not follow it with
+   `select.deselect`: "no selection") and turns the Background into "Layer 0".
 4. Add the new background below: `doc_place`/`file.placeEmbedded`, then `layer.moveTo {target:<photo>,
    position:"below"}`; match colour (`layer.newAdjustmentLayer.colorBalance`, clipped with
    `layer.createClippingMask`), add a soft shadow on a layer under the subject.
@@ -38,17 +40,18 @@ Preview; compare with the original; back off anything that clips skin or sky.
 for grain.
 
 ## 5. Text on a photo (legible)
-- Darken where the text sits: `layer.newFillLayer.gradient {from:"#000000",to:"#000000"}` is solid; better a
-  `paint.gradient {from,to,stops:[[0,"#000000"],[1,"#00000000"]]}` on a new layer at 50% opacity, or a
+- Darken where the text sits: a new layer, then `paint.gradient {from:[x,y],to:[x,y],stops:[[0,"#000000"],
+  [1,"#000000"]],transparency:[[0,100],[1,0]]}` at 50% opacity (`stops` take `#rrggbb` only, no `#rrggbbaa`), or a
   soft `layer.layerStyle.dropShadow {opacity:60,size:12,distance:2}`.
 - `type.fonts` to pick an installed family; `type.create {x:80,y:900,text:"...",font:"...",size:64,
   color:"#ffffff",box:[80,820,900,200]}`. Contrast >= 4.5:1 against the actual pixels (preview).
 
 ## 6. Social / web export set from one master
 1. Master stays `.pcraft` at full res (never resized in place).
-2. For each target: `image.duplicate` -> `image.crop {x,y,width,height,targetWidth,targetHeight}` (aspect
+2. For each target: `image.duplicate {mergedOnly:true}` (a flat copy that becomes the active document, so
+   the sharpen has a pixel layer; without it the copy keeps every layer) -> `image.crop {x,y,width,height,targetWidth,targetHeight}` (aspect
    crop plus resize in one step) -> `filter.sharpen.unsharpMask {amount:40,radius:0.6}` -> `doc_save
-   {path:"hero-1600w.webp",quality:82}` / `.jpg quality 85` / `.png`.
+   {path:"hero-1600w.webp",quality:82}` / `.jpg quality 85` / `.png` (the folder must exist; then `doc_close` the copy). Verified on rc.2.
 3. Typical sizes: 1080x1350 (portrait post), 1080x1080, 1200x630 (link preview), 1920x1080 (hero), 512/192
    (icons, PNG). Report the files with sizes.
 4. Only after the user accepted the look (Show and approve).

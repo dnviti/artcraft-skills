@@ -13,7 +13,8 @@ VectorCraft is an open-source, Illustrator-class vector app: live shapes, Bezier
 Shape Builder, gradients and meshes, strokes and brushes, live effects and appearances, symbols,
 swatches, blends, repeats, type (point, area, on path), Image Trace, artboards, CMYK/RGB, graphs.
 Native `.vectorcraft`; reads/writes SVG, PDF, AI, EPS, DXF, PNG, JPG, WebP, PSD and more. You drive
-it through the `vectorcraft` MCP server (headless engine) and, for batch jobs, `vectorcraft-cli`.
+it through the `vectorcraft` MCP server (headless engine, or a running app) and, only for jobs the user hands
+you as batch work, standalone `vectorcraft-cli` (section 5).
 
 **A mark that could belong to anyone has failed.** Unprompted, you will draw the statistical logo: a
 swoosh, a globe, initials in a circle, a gradient blob. Asking yourself for "unique" does not change
@@ -24,18 +25,38 @@ The user's brand or explicit direction overrides all of this.
 - Command ids and params by area: `references/command-catalog.md`
 - Recipes (logo, icon set, badge, pattern, trace, print card): `references/recipes.md`
 
+Verified against **VectorCraft v0.25.1** (stable release; the installed RPM is that version, `docs/mcp.md` at
+tag `v0.25.1`, the release's `vectorcraft-cli mcp --headless` session: 33 tools, 1641 commands). The tool
+schemas and `command_list` of the running server win over this text.
+
 ## 0. Ground rules for the tools
 
 MCP tools: `draw_shape`, `draw_path`, `add_text`, `set_paint`, `transform`, `pathfinder`,
 `apply_effect`, `create_graph`, `text_wrap`, `doc_inspect` (= `inspect_document`), `render_preview`
 (= `screenshot` for artboards), `export`, `save_file`, `open_file`, `command_run` (= `run_command`),
-`command_batch`, `command_list` (= `list_commands`), `undo`, `redo`; desktop-only `ui_inspect`,
-`ui_screenshot`, `open_panel`, `invoke_menu`, `select_tool`, `pointer_gesture`, `press_key`, `type_text`.
-They are deferred: load schemas with ToolSearch (`+vectorcraft`, max_results 40) first.
+`command_batch`, `command_list` (= `list_commands`), `undo`, `redo`; desktop-only `ui_inspect` (= `inspect_ui`),
+`ui_screenshot`, `open_panel`, `invoke_menu`, `select_tool`, `pointer_gesture`, `press_key`, `type_text`,
+`answer_dialog`. They are deferred: load schemas with ToolSearch (`+vectorcraft`, max_results 40) first.
+The aliases differ in shape: `command_run {id,params}` but `run_command {command,params}`; `command_list`
+returns an array (`filter`|`query`, `menu`, `brief`, `enabled_only`), `list_commands` returns `{count,commands}`
+(`enabledOnly`). The initialize text also points at `prompts/list` (ready workflows), `completion/complete` and
+`vectorcraft://object/{id}`, `.../command/{id}`, `.../effect/{id}`, `.../swatch/{name}` resources.
+
+**Only the aggregated ArtCraft server?** If the `vectorcraft` tools are not exposed directly but the launcher's
+`ArtCraft` entry is (`craft-ai-mcp`), use `craft_list_apps {}` (confirm the app id `vectorcraft`),
+`craft_find_tools {app:"vectorcraft", query:"..."}` (always pass `app`), `craft_describe_tool {app, tool}` for
+the schema, then `craft_call_tool {app:"vectorcraft", tool:"command_run", arguments:{id, params}}`; the tool
+names and arguments in this skill are the same. `timeoutSeconds` is an optional deadline (default 600 s, max
+3600): a call that overruns it stops the app's server and loses unsaved work in a windowless session, so `save_file` first. If it answers
+"AI agents are turned off for the Craft apps", tell the
+user to enable ArtCraft Launcher › Settings › AI agents › Let AI agents use Craft apps; never flip it
+yourself. The gateway's four tool schemas are from `craft-ai-mcp` 0.1.0; a VectorCraft call through it was not exercised.
 
 - **Every menu action is a command.** Discover with `command_list {filter:"pathfinder", brief:true}` and
-  read one command's `params` with a narrow filter. The catalogue is ~810 commands: never dump it whole.
-  Trust the installed `params` doc over memory.
+  read one command's `params` with a narrow filter (also `menu:"Object > Path"`; a command with a schema
+  carries `schema`/`inputSchema` too). The catalogue is ~1640 commands, 530 of them desktop-only (`ui:true`):
+  never dump it whole. Trust the installed `params` doc over memory. `run_command engine.apiReference`
+  returns the schema'd commands as Markdown (large).
 - **Coordinates**: points, y down, origin at the **first artboard's top-left**. New doc is 612x792 pt
   (Letter). `file.new {width,height,units,name,artboards,preset}` (`width:"210 mm"` strings work;
   `file.newPresets` lists Web/Print/Branding/Social presets).
@@ -45,15 +66,25 @@ They are deferred: load schemas with ToolSearch (`+vectorcraft`, max_results 40)
   convenience tools `add_text`, `apply_effect`, `set_paint`, `transform`, `pathfinder` are NOT batch step
   ids: use `text.create`, `effect.apply`, `paint.setFill`/`paint.setStroke`/`stroke.set`,
   `object.transform`/`object.move`..., `object.pathfinder.*`. Refer to earlier results with
-  `"$N.id"`/`"$last.id"` in a param string. `atomic:true` + `label` makes the batch one undo step.
-  Default stops at the first error; earlier steps stay applied.
-- **Default paint**: omitted fill/stroke inherit "new art" appearance (white fill, 1 pt black stroke).
+  `"$N.id"`/`"$last.id"` as the whole param string (`"ids":["$0.id"]` works; `"$$"` is a literal `$`); the
+  reply has `completed`, `failed`, `results`, `created`. At most 256 steps. `atomic:true` + `label` makes the
+  batch one undo step. Default stops at the first error; earlier steps stay applied.
+- **Default paint**: omitted fill/stroke inherit "new art" appearance (white fill, 1 pt black stroke; the
+  reply's `paint` is `{}` then).
   Always pass `fill` and `stroke` explicitly (`stroke:"none"` for filled shapes).
 - **Colours**: `"#rrggbb"`, `[r,g,b]` 0..1, `{c,m,y,k}`, `{gray}`, `{swatch:"name"}`, or gradient
   `{gradient:{kind:"linear|radial|freeform",angle,stops:[{offset,color,opacity}]}}`.
-- Headless = no window; `render_preview` shows the artboard. Desktop-only tools error in headless.
-- **File access** here is unconfined (verified: save/export to any writable path). If the MCP was started
-  with `--automation-read-root/--automation-write-root`, paths must be inside them.
+- Headless = no window; `render_preview` shows the artboard. Desktop-only tools error in headless
+  ("needs the desktop app: run `vectorcraft --control 7979` and start the server with `--connect`"), as do
+  `ui:true` commands such as `view.zoomIn`.
+- **File access**: `vectorcraft-cli mcp` tries a running app at `127.0.0.1:7979` first and falls back to a
+  headless session. Headless with no root flags is unconfined (verified: save/export to any writable path).
+  `--automation-read-root DIR`/`--automation-write-root DIR` (both repeatable here; unlike PhotoCraft's single
+  write root) confine the session, and a kind left out grants none of it. Then paths must be **absolute and
+  inside a root**: a relative path is resolved from the server's working folder and refused
+  (`automation path rejected: outside the write root <root>: <path>`). That refusal is the user's boundary:
+  do not retry the same path and do not reach the files through another interface; use a folder inside
+  the grant, or tell the user which root to add (the client must restart to pick it up). A running app enforces its own roots.
 
 ## 1. Workflow
 
@@ -117,7 +148,8 @@ original: `file.saveAs` to a new name first.
   area type with width/height; `path`+`mode:"onPath"` for text on a path); `text.setStyle {ids,font,style,
   size,leading,tracking,justify,fill}`; `text.fontList`/`text.fonts` for installed families (Inter, Montserrat,
   Open Sans, Source Sans 3, Source Serif 4, Noto *, Liberation, IBM Plex Sans, Comfortaa, JetBrains Mono, ...);
-  `type.createOutlines` to convert to paths. **Outline text for logos and any file that leaves the app**
+  `type.createOutlines` (no params: it converts the **selection**, so `select.set {ids}` first, then it returns
+  the new `ids`). `color` takes `#rrggbb` (`#rrggbbaa` is refused). **Outline text for logos and any file that leaves the app**
   (or export SVG with `outlineText:true`, PDF `options.advanced.outlineText:true`).
 - **Effects** (live, non-destructive): `apply_effect {effect,params,ids}`, or `effect.apply`. Catalogue ids:
   `stylize.dropShadow {x,y,blur,opacity}`, `stylize.outerGlow|innerGlow|feather|roundCorners|scribble`,
@@ -180,7 +212,8 @@ After each major step:
 1. `doc_inspect` (depth 1-2; `depth:0` on big docs, then `document.find`/`document.node`): objects, names,
    bounds, fills/strokes, artboard size, colour mode. Check bounds against the artboard (art overhanging
    or off-centre), unnamed leftovers, default white-fill/black-stroke slips, unintended strokes.
-2. **Look**: `render_preview {artboard, max_side}` (1024 default, up to 4096) and check silhouette,
+2. **Look**: `render_preview {artboard, max_side}` (1024 default; integer 1..4096, anything else is an error)
+   and check silhouette,
    balance, optical alignment, curve smoothness, gaps/overlaps, colour, text legibility. Also check at
    small size (render `max_side:64`/`32`): icons and logos must survive favicon scale.
 3. Fix with `command_run`/`set_paint`/`transform`; `undo` for a bad step. Re-render.
@@ -202,16 +235,21 @@ After each major step:
   swatches: keep the `.vectorcraft` as the master).
 - **Export** (`export {path,format,artboard|range,scale,selection,outlineText,options}`): `svg` (artboard as
   viewBox; `outlineText:true` for portable text), `pdf`/`ai` (all artboards; `range:"1-3"`), `eps`, `dxf`,
-  `emf/wmf`, raster `png` (scale = pixels per point: `scale:2` doubles; transparent background),
+  `emf/wmf`, `hpgl`, `cmx`, `txt`, raster `png` (scale = pixels per point: `scale:2` doubles; transparent background),
   `jpg`/`webp`/`gif`/`tiff`/`bmp`/`tga`/`psd`, `png8`. `selection:true` exports only the selection
-  cropped to it. `run_command document.formats` lists each format's options (jpg quality, PNG
-  settings, SVG decimals/styling). Multi-size: `file.exportForScreens {folder,artboards,formats,prefix}`.
+  cropped to it. `range` on SVG writes one file per artboard (`<name>-Artboard-1.svg`, ...; the reply lists `files`).
+  `run_command document.formats` lists each format's options (jpg quality, PNG
+  settings, SVG decimals/styling). Multi-size: `file.exportForScreens {folder,artboards,formats,prefix}` where
+  each format is an object, `formats:[{format:"png",scale:2,suffix:"@2x"},{format:"svg"}]` (bare strings error).
 - Icon/logo set: SVG (outlined text) + PNG at 1x/2x/4x + PDF for print; favicons 16/32/48/180/512 px at
   `scale = px / artboard pt`.
 - Descriptive file names (`acme-logo-primary.svg`); report absolute paths and sizes.
-- `file.package {folder,copyLinks,copyFonts}` collects links and fonts for hand-off.
-- CLI batch (no MCP needed): `vectorcraft-cli convert IN OUT [--scale N] [--outline-text]`,
-  `vectorcraft-cli run --in F --cmd ID --params JSON --export OUT`, `vectorcraft-cli info FILE`.
+- `file.package {folder,copyLinks,copyFonts}` collects links and fonts for hand-off (a placed raster is linked by default).
+- Standalone batch (only when the user asked for file conversion or batch work; not a way around an MCP
+  grant): `vectorcraft-cli convert IN OUT [--scale N] [--outline-text]`,
+  `vectorcraft-cli run --in F --cmd ID --params JSON --export OUT` (steps are command ids only: `draw_shape`/
+  `draw_path` are MCP tools, use `shape.rectangle`/`path.create` there; `--commands FILE|-` takes a JSON array
+  or JSON lines), `vectorcraft-cli info FILE`. Verified on 0.25.1 in a scratch directory.
 
 ## 6. Show and approve (mandatory final phase)
 
@@ -240,6 +278,8 @@ the artwork until it is saved and the real app is opened on it.
 
 ## 7. Top gotchas (more: `references/command-catalog.md`)
 
+- `object.setProps {opacity}` takes 0..100 (percent). `doc_inspect` reports `opacity` as a 0..1 fraction and
+  `opacityPct` in the percent scale: pass `opacityPct` back, never `opacity`.
 - `add_text`, `apply_effect`, `set_paint`, `transform`, `pathfinder` are MCP tools, not command ids:
   in `command_batch` use `text.create`, `effect.apply`, `paint.setFill`, `object.transform`,
   `object.pathfinder.*` (error: ``unknown command `add_text` ``).
@@ -247,6 +287,7 @@ the artwork until it is saved and the real app is opened on it.
 - Pathfinder/align/paint act on the selection when `ids` is omitted: stale selection = wrong target.
   `select.set {ids}` or pass `ids`.
 - Pathfinder order is z-order: `minusFront` removes the top objects from the bottom one.
+- Relative paths are refused once the server has roots (section 0): pass absolute paths inside the roots.
 - The document's last `save_file` path may be an SVG (e.g. a default untitled doc saved as SVG becomes
   an SVG-format doc and the next plain save writes SVG): save the master explicitly as `.vectorcraft`.
 - Open docs accumulate in the session (`file.new` adds a document): `file.close`/`document.activate {index}`;
