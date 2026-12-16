@@ -4,7 +4,7 @@ description: "Multi-deliverable documentation for a system, infrastructure or co
 license: MIT
 metadata:
   author: dnviti
-  version: "1.0.0" # x-release-please-version
+  version: "1.1.0" # x-release-please-version
 ---
 
 # Documentation sets with ArtCraft

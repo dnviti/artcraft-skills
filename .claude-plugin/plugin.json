@@ -1,6 +1,6 @@
 {
   "name": "artcraft-skills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Community MCP skills for ArtCraft creative apps and independent SolidCraft CAD. Covers design, publishing, 2D vector animation, procedural materials, mesh texturing, video and audio, with a router for multi-app work.",
   "author": {
     "name": "Daniele Viti",
@@ -9,5 +9,16 @@
   "homepage": "https://github.com/dnviti/artcraft-skills",
   "repository": "https://github.com/dnviti/artcraft-skills",
   "license": "MIT",
-  "keywords": ["artcraft", "mcp", "design", "documents", "spreadsheets", "pdf", "cad", "video", "audio", "photo"]
+  "keywords": [
+    "artcraft",
+    "mcp",
+    "design",
+    "documents",
+    "spreadsheets",
+    "pdf",
+    "cad",
+    "video",
+    "audio",
+    "photo"
+  ]
 }

@@ -4,7 +4,7 @@ description: "Draw and animate 2D vector animation in AniCraft (ArtCraft's Anima
 license: MIT
 metadata:
   author: dnviti
-  version: "1.0.0" # x-release-please-version
+  version: "1.1.0" # x-release-please-version
 ---
 
 # AniCraft 2D animation
