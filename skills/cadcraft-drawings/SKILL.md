@@ -40,7 +40,7 @@ query}` (always scope to the app), `craft_describe_tool {app, tool}`, `craft_cal
 arguments}`, and expect the app's own tool names and arguments (`execute`, `render`, ...). If
 `craft_list_apps` says AI agents are off, ask the user to enable ArtCraft Launcher > Settings > AI
 agents > Let AI agents use Craft apps; never change it yourself. `craft_call_tool` also takes an
-optional `timeoutSeconds` deadline (default 600 s, at most 3600): a call that runs past it stops that app's server and
+optional `timeoutSeconds` deadline (1 to 3600 s; the Launcher 0.21.0 schema gives no default): a call that runs past it stops that app's server and
 loses unsaved headless work, so save first and leave it out unless a long job needs more time. Not
 exercised here: the app listing was unavailable with AI agents off.
 

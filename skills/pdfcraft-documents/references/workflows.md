@@ -81,5 +81,5 @@ with the password to verify. Unprotect only for files the user may unlock: `doc_
 `doc_watermark {text:"DRAFT", opacity:0.15, rotation:45}`; Bates numbering via `doc_header_footer`.
 
 ## L. Bookmarks from headings
-`bookmark_from_structure` (tagged PDFs) or `text_styles` -> `bookmark_from_text_styles {levels}`. v0.23.1 only: `bookmark_suggest {doc}`
+`bookmark_from_structure` (tagged PDFs) or `text_styles` -> `bookmark_from_text_styles {levels}`. From v0.23.1: `bookmark_suggest {doc}`
 returns a proposed tree (`source: structure|layout`, `truncated`) for review, then `bookmark_import {doc, bookmarks, replace?}`.

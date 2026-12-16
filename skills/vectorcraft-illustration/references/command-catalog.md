@@ -1,11 +1,10 @@
-# VectorCraft command catalogue (v0.25.1: 1641 commands, 530 of them desktop-only `ui:true`)
+# VectorCraft command catalogue (v0.25.3: 1686 commands, 540 of them desktop-only `ui:true`)
 
 Confirm with `command_list {filter:"<text>", brief:true}` (also `menu:"Object > Path"`); read params by filtering
-on the exact id (commands with a schema also return `schema`/`inputSchema`). Largest families by prefix:
-object (164), ui (150), window (106), addon (100), view (89), file (88), select (86), type (72), text (48),
-document (40), path (37), edit (36), symbol (28), layer (27), perspective (26), swatch (24), paint (22),
-brush (21), artboard (19), plugin (19), graphicStyle/library/align (18), transparency/appearance/variable (17),
-stroke (15), links (15), shape (14), effect (14), imageTrace (13), dataset (12), charStyle (11); also guide,
+on the exact id (commands with a schema also return `schema`/`inputSchema`). Largest families by prefix (0.25.3):
+object (166), ui (155), addon (112), window (107), view (91), file (88), select (86), type (72), text (48),
+document (41), path (37), edit (36), symbol (28), layer (27), perspective (26), swatch (24), paint (22),
+brush (21), plugin (20), artboard (19), library (18), graphicStyle (18); also guide,
 recolor, pattern, pdf, webExport, assets, css. Effect ids (`effect.list`) are not command ids.
 
 ## Documents and files
@@ -95,15 +94,17 @@ flatten`, `layer.template`, `layer.lockOthers|hideOthers|showAll|unlockAll`, `la
 `select_tool {tool: selection|directSelection|pen|rectangle|ellipse|...}`, `pointer_gesture`, `press_key`
 (headless it runs the command bound to the shortcut), `type_text`, `answer_dialog`, and every command listed with
 `ui:true` (`view.*`, `window.*`, `file.newDialog`, ...). Headless alternative for everything is a command.
-Attach with `vectorcraft --control 7979` + `vectorcraft-cli mcp --connect 127.0.0.1:7979`.
+Attach: open VectorCraft with AI agents on (ArtCraft Launcher › Settings › AI agents), then run `vectorcraft-cli mcp`
+without `--headless`; it finds the open window through its connection file (no port to set). `--connect` is deprecated.
 
-## Error messages seen (0.25.1)
+## Error messages seen (0.25.3)
 - ``unknown command `add_text` `` (in `command_batch`, or `draw_shape` in `vectorcraft-cli run`): use `text.create` / `shape.*`.
 - `automation path rejected: outside the write root|read root <root>: <path>` -> a confined session and a path outside it or a relative path. A boundary, not a bug to route around.
 - `invalid parameters for <cmd>: unknown parameter `ids`; the command takes no parameters` (`type.createOutlines`, `object.path.outlineStroke`: select first).
 - `invalid parameters for document.exportForScreens: each format is an object {format, scale?, suffix?}`.
 - `render_preview: max_side must be an integer in 1..4096`.
-- `` `view.zoomIn` is a desktop UI command (ui: true) `` / `inspect_ui needs the desktop app` -> headless; attach with `--connect`.
+- `` `view.zoomIn` is a desktop UI command (`ui: true`): it needs the open VectorCraft window: open VectorCraft with AI agents on (ArtCraft Launcher › Settings › AI agents) and run `vectorcraft-cli mcp` without --headless `` -> headless has no window; attach as above.
+- `ui_inspect needs the open VectorCraft window: ...` (same remedy as above).
 - Without `fill`/`stroke`, shapes get white fill and 1 pt black stroke (not an error, a trap).
 - SVG save warning: "SVG keeps the artwork but not everything a VectorCraft document holds (editable
   effects, symbols, swatches, styles): save as VectorCraft to keep it all editable".

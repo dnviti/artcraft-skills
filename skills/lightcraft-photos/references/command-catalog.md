@@ -1,15 +1,16 @@
-# LightCraft command catalogue (installed build 0.22.0, 407 commands)
+# LightCraft command catalogue (installed build 0.23.0, 434 commands)
 
-Verified against LightCraft v0.22.0 (github.com/storytold/lightcraft/releases/tag/v0.22.0 and the 0.16-0.21.1 release notes)
-and the installed `lightcraft-cli` 0.22.0 (`commands --json`, MCP `tools/list`, probes on disposable libraries).
+Verified against LightCraft v0.23.0 (github.com/storytold/lightcraft/releases/tag/v0.23.0, the v0.22.0 notes and the 0.16-0.21.1 release notes)
+and the installed `lightcraft-cli` 0.23.0 (`commands --json` = 434 ids, `controls --json` = 148 controls, `export.presets` = 8, MCP `tools/list`). Behaviour probes below are from 0.22.0 unless they say otherwise.
 
-Always confirm with `list_commands {filter:"<text>"}` (the `params` doc is authoritative; `?` = optional,
-`→` = result). Run with `run_command {command, params}` or `command_batch {steps:[{id,params}],
+Always confirm with `command_list {filter:"<text>"}` (the `params` doc is authoritative; `?` = optional,
+`→` = result). Run with `command_run {command, params}` or `command_batch {steps:[{id,params}],
 stop_on_error}` (in order, not atomic). CLI: `lightcraft-cli run [--library DIR] ID key=value ...`.
-Families by prefix: library 48, photo 45, mask 31, develop 29, print 24, keyword 23, faces 21, denoise 16,
-album 15, slideshow 15, stack 11, preset 10, aiDefringe 9, spot 7, metadata 7, export 7, curve 7, crop 7, label 6,
-folder 6, version 5, segment 5, history 5, beforeAfter 5, merge 4, filter 4, profile 4, app 4, profiles 3,
-lensBlur 3, redeye 3, prefs 2, pointColor 2, lens 2, geometry 2, edit 2, catalog 2, activity 2.
+Families by prefix (0.23.0 counts, measured from `commands --json`): photo 51, library 48, develop 31, mask 31, print 24,
+keyword 23, faces 21, denoise 18, album 15, map 15, slideshow 15, stack 11, preset 10, aiDefringe 9, crop 8, curve 7,
+export 7, metadata 7, spot 7, folder 6, label 6, beforeAfter 5, history 5, segment 5, version 5, app 4, filter 4,
+merge 4, profile 4, lens 3, lensBlur 3, profiles 3, redeye 3, activity 2, catalog 2, edit 2, geometry 2, pointColor 2,
+prefs 2, albums 1, focus 1, journal 1, presets 1.
 
 ## MCP helper tools (shortcuts over commands)
 - `import {paths, mode:add|copy|move, destination, organize, rename, album, onDeleted}` -> `{imported, duplicates, failed, scanned, sidecars}`.
@@ -122,9 +123,9 @@ sharpening options, watermark options, hdr, hdrTransfer:pq|hlg, jxlLossless, jxl
 (<=1000 photos, 100 pages), print: `print.get/set/reset`, `print.cell.add/move/resize`, `print.layout.autoLayout`,
 `print.template.*`, `print.exportPdf {path}`; slideshows: `slideshow.*` (`slideshow.export`).
 CLI one-shot: `lightcraft-cli render IN -o OUT [--set CONTROL=VALUE] [--settings FILE|.lcpreset] [--preset ID] [--size N]
-[--quality Q] [--opt KEY=VALUE]` (jpg/png/tif/webp/avif/jxl/psd/dng by extension, no library needed). Other CLI verbs (0.22.0 `--help`):
-`run --demo|--library DIR|--import PATH|--connect [ADDR]|--script FILE|--keep-going`, `mcp [--demo|--library DIR|--connect [ADDR]|--compact]`,
-`merge hdr|panorama|hdr-panorama|hdr-batch FILES`, `snapshot` (headless UI PNGs), `commands [--json]`, `controls [--json]` (126 develop controls),
+[--quality Q] [--opt KEY=VALUE]` (jpg/png/tif/webp/avif/jxl/psd/dng by extension, no library needed). Other CLI verbs (0.23.0 `--help`):
+`run --demo|--library DIR|--import PATH|--connect [ADDR]|--script FILE|--keep-going`, `mcp [--headless|--when-closed launch|headless|error|--connect [ADDR]|--demo|--library DIR]`,
+`merge hdr|panorama|hdr-panorama|hdr-batch FILES`, `snapshot` (headless UI PNGs), `commands [--json]`, `controls [--json]` (148 develop controls),
 `calibrate`, `synth-merge`, `denoise-serve` (AI Denoise tiles for other computers; plain TCP, token env). `library.importLightroom {path:.lrcat|backup .zip, updateExisting}` imports a Lightroom catalog (0.21 reads backup zips).
 
 ## Optional models (not installed here, do not download unasked)
@@ -132,6 +133,8 @@ CLI one-shot: `lightcraft-cli render IN -o OUT [--set CONTROL=VALUE] [--settings
 `denoise.*` works with the built-in denoiser (`denoise.status` -> `model:{id:builtin}`) and optional models.
 
 ## Desktop-only / attached mode
-`lightcraft --control PORT` serves a JSON-lines channel; `lightcraft-cli mcp --connect 127.0.0.1:PORT` (and
-`run --connect`) then drive the live app including `ui.screenshot`, `ui.clickWidget`, `ui.pointer`. Not how the MCP
-is registered by default.
+In 0.22.0, `lightcraft --control PORT` served a JSON-lines channel and `lightcraft-cli mcp --connect 127.0.0.1:PORT`
+(and `run --connect`) drove the live app including `ui.screenshot`, `ui.clickWidget`, `ui.pointer`. In 0.23.0 the MCP
+finds the open window without a port or token while agents are allowed (Settings › AI Agents), and `--connect` is still
+accepted (`mcp --help`, documented, not run; the `--control` port route and `ui.*` probes are not re-checked on 0.23.0).
+Not how the MCP is registered by default.

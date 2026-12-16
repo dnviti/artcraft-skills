@@ -2,7 +2,7 @@
 
 Load schemas first: ToolSearch `select:mcp__pdfcraft__<tool>,...`, or on a `--compact` server `tool_search {name}` then
 `tool_call {name, arguments}`. Every tool except open/create/combine/batch/printers takes `doc`. Marked "(v0.23.1)":
-not in the installed 0.22.0 (`tools/list` of the official v0.23.1 binary).
+not in the installed 0.22.0 (`tools/list` of the official v0.23.2 binary, 217 tools).
 
 ## Session and files
 - `doc_open {path, password?}` -> {doc, pages, editable, encrypted}; `doc_create {from:"blank", pages, width, height}` |

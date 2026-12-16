@@ -1,7 +1,7 @@
-# FilmCraft command catalogue (installed build 0.21.0, 748 commands)
+# FilmCraft command catalogue (installed build 0.21.1, 748 commands)
 
-Verified against FilmCraft v0.21.0 (github.com/storytold/filmcraft/releases/tag/v0.21.0 and the 0.15-0.20.1 release notes)
-and the installed `filmcraft-cli` 0.21.0 (`commands --json`, MCP `tools/list`, `export.formats`, `describe`).
+Verified against FilmCraft v0.21.1 (github.com/storytold/filmcraft/releases/tag/v0.21.1, the v0.21.0 release notes and the 0.15-0.20.1 release notes)
+and the installed `filmcraft-cli` 0.21.1 (`commands --json` = 748 commands, `prefs.schema`, MCP `tools/list`). The behaviour probes below are from the 0.21.0 build unless they say otherwise.
 
 Always confirm with `command_list {filter:"<text>"}` (or `filmcraft-cli commands <filter>` / `describe <id>`); the `params`
 doc is authoritative: `name:type=default`, `?` optional, `|` alternatives. Families by id prefix: graphics 83, timeline 58,

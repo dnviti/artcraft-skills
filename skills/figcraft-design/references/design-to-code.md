@@ -67,7 +67,7 @@ for validation. Never ship the screenshot as an asset in code.
 
 - `inspect.assets {ids:[id]}` lists what to hand over (`kind`: icon → SVG, image → PNG, or layers
   with export settings).
-- Export into the project's asset folder: `export_assets {ids:[id], dir:"<abs path>"}` (v0.19.0; images as
+- Export into the project's asset folder: `export_assets {ids:[id], dir:"<abs path>"}` (images as
   their original bytes, vectors as SVG, files named by content hash, `dryRun` lists first) or
   `file.exportLayers {ids:[id], assets:true, dir:"<abs path>"}` or per layer `export {ids:[n],
   format:"svg"|"png", scale:2, path:"<abs path>"}`. The server may confine writes to allowed roots; if
@@ -81,9 +81,9 @@ for validation. Never ship the screenshot as an asset in code.
 - `inspect.code {id, language:"react"}` → TSX component + CSS (variables as
   `var(--color-primary, #3B5BDB)`, variants as `[data-variant="Secondary"]` rules, props typed as
   unions). Also `css`, `html` (whole tree), `leptos`, `swiftui`, `compose`; `unit:"rem"` with
-  `rootFontSize` for rem output. v0.19.0 also has `vue`, `tailwind` (React + Tailwind v4, mobile-first with
-  `mobile: <frame id>`), `arkui`, `flutter`, `uno`, `raw`; older builds may lack some: check
-  `list_commands {filter:"inspect.code"}`.
+  `rootFontSize` for rem output. Also `vue`, `tailwind` (React + Tailwind v4, mobile-first with
+  `mobile: <frame id>`), `arkui`, `flutter`, `uno`, `raw` (v0.19.0 list); older builds may lack some: check
+  `list_commands {filter:"inspect.code"}`. Verified on 0.21.0: `react` (TSX) only; the other languages were not run here.
 - `inspect.componentCode {id}` → property list (name, param, type, default) for a component's API.
 - `component.playground {id, properties}` → code + preview for a specific variant combo.
 

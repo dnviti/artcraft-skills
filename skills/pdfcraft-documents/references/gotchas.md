@@ -29,20 +29,24 @@
 - Output PNGs from `render_preview` are saved under the session tool-results folder; they are not part of your project.
 - Opening the app: if a PdfCraft window is already running, `pdfcraft file.pdf` hands the file to it (no new process).
 
-## Release differences: installed 0.22.0 vs official v0.23.1
+## Release differences: installed 0.22.0 vs official v0.23.2
 
-Sources: release notes of tags v0.22.0, v0.23.0, v0.23.1; `docs/mcp.md` (identical in both tags); source diff
-v0.22.0..v0.23.1 of `crates/automation` and `apps/pdfcraft-cli`; `tools/list` of the installed 0.22.0 and of the official
-v0.23.1 `pdfcraft-cli` (217 vs 216 tools, the only difference being `bookmark_suggest`). Unless marked "exercised",
-an entry is schema or release-doc evidence, not a run.
+Sources: release notes of tags v0.22.0, v0.23.0, v0.23.1, v0.23.2; `docs/mcp.md` (identical at v0.22.0 and v0.23.2); source diff
+v0.22.0..v0.23.1 of `crates/automation` and `apps/pdfcraft-cli`; `tools/list` of the installed 0.22.0 (216 tools) and of the
+official v0.23.2 `pdfcraft-cli` (217 tools, the only difference being `bookmark_suggest`). Unless marked "exercised", an entry
+is schema or release-doc evidence, not a run. "Exercised on v0.23.2" means run headless with that CLI.
 
-- `bookmark_suggest {doc}` (v0.23.1 only; exercised on both: 0.22.0 answers `unknown tool`): read-only proposal of a bookmark
+- `bookmark_suggest {doc}` (v0.23.1 onward; exercised on v0.23.2, where a plain-text document gives empty `bookmarks` and a
+  note; 0.22.0 answers `unknown tool`, exercised): read-only proposal of a bookmark
   tree from tagged headings (`source:"structure"`) or from text size/weight (`source:"layout"`); apply it with
   `bookmark_import`. On 0.22.0 use `text_styles` + `bookmark_from_text_styles`, or `bookmark_from_structure`.
 - `accessibility_autotag_apply` (exercised on both): 0.22.0 tags headings and paragraphs; v0.23.1 also marks running
   headers/footers as artifacts and returns `running_text` and `running_count`.
-- `opacity` outside 0..1 (`comment_add`, `comment_edit`, ...): v0.23.1 refuses it (`opacity must be between 0 and 1`,
-  exercised on v0.23.1); 0.22.0 clamped it (source diff).
+- `opacity` outside 0..1 (`comment_add`, `comment_edit`, ...): v0.23.1 onward refuses it (`opacity must be between 0 and 1`,
+  exercised on v0.23.2 with a rectangle at opacity 2); 0.22.0 accepted the same call (exercised), and the source diff says it
+  clamped the value (not checked).
+- `page_add_text` with Cyrillic: 0.22.0 refuses it (`the standard fonts can't draw "П" (U+041F)`, exercised); v0.23.2 accepts
+  it (exercised headless; the render was not inspected).
 - `doc_open` and edit results gain `warnings` listing JavaScript errors of a form's scripts (v0.23.1, source diff).
 - `doc_save` in place on a file that cannot be replaced (read-only, extended attributes): v0.23.1 adds "save a copy with Save
   As (doc_save with a new path)" to the error; the edit stays unsaved (source diff).
@@ -56,3 +60,5 @@ an entry is schema or release-doc evidence, not a run.
   refusals, Windows installer and startup fixes, floating scrollbars, clicking a blank part of the page commits the
   paragraph being edited, Add Text can use installed fonts, drawn signatures keep orientation on rotated pages (signatures
   imported by 0.23.0 are repaired when their profile is available), Wayland Flatpak clipboard.
+- v0.23.2 notes (release notes only, documented, not run): F11 full-screen workspace; Add Text draws Greek and Cyrillic with the
+  bundled Inter font (desktop app); a form-field focus fix; OCR text selection; stamp placement; Web build clock and host save.

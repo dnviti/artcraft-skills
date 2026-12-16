@@ -12,12 +12,11 @@ metadata:
 MaterialCraft is an open-source, node-based material designer (in active development). A package (`.sbs`, or
 a self-contained `.mcraft` ZIP) holds graphs of nodes; a graph's Output nodes (usages Base color, Normal,
 Roughness, Metallic, Height, Ambient occlusion, ...) make a PBR material. Everything is an engine command;
-you drive it with the `materialcraft` MCP server (headless engine) or `materialcraft-cli`.
+you drive it with the `materialcraft` MCP server (the open window or a headless engine) or `materialcraft-cli`.
 
-Facts below are anchored to **MaterialCraft v0.4.1** (release tag `v0.4.1`, its `docs/control-protocol.md`
-and `docs/atomic-workflow.md` at that tag) and to the installed 0.4.1 `materialcraft-cli` (`tools/list`,
-`commands`, `nodes`, and a build/render/export workflow run in a scratch folder). v0.4.1 is an updater-only
-patch release on top of 0.4.0. Trust the live tool output over this text.
+Facts below are anchored to **MaterialCraft v0.5.0** (release tag `v0.5.0`) and to the installed 0.5.0
+`materialcraft-cli` (`mcp` `tools/list`, `commands`, `nodes`, and a headless build/publish/export run in a
+scratch folder, and a headless `material_export` and `publish` file loaded in TextureCraft 0.7.3; see section 6). Trust the live tool output over this text.
 
 - Command ids and params worth knowing: `references/command-catalog.md`
 - Siblings: `texturecraft-painting` (paint the result on a mesh), `photocraft-images` (photo-based textures),
@@ -30,23 +29,26 @@ the rule is (e.g. only two value steps in the height, roughness never uniform). 
 
 ## 0. Tools and file access
 
-Headless MCP tools (v0.4.1, 15 of the 20 in `tools/list`): `graph_new {template?, name?, size?}`, `library_list
+MCP tools (v0.5.0, 21 in `tools/list` of a headless session): `graph_new {template?, name?, size?}`, `library_list
 {filter?, category?}`, `node_add {def, params?, connectFrom?, at?}`, `node_connect {from, fromPort?, to,
 toPort?}`, `node_param {id, param, value}`, `command_list {filter?}`, `command_run {id, params?}`,
-`command_batch {steps:[{id,params}]}` (stops at the first error), `session_inspect {}`, `view_render {scene?,
-view?, node?, width?, height?, yaw?, pitch?, hq?, full?, tiling?, displacement?}` (PNG up to 2048),
-`package_open {path}`, `package_save {path?}`, `bitmap_import {path, name?}`, `outputs_export {dir, format?,
-depth?, size?, outputs?, pattern?, graph?, colorSpaces?}`, `material_export {path, size?, values?, graph?}`.
-Bridge-only (act on the open window): `view_screenshot`, `ui_screenshot`, `ui_inspect`, `ui_menu_invoke`,
+`command_batch {steps:[{id,params}]}` (stops at the first error), `session_inspect {}`, `agent_folders`,
+`view_render {scene?, view?, node?, width?, height?, yaw?, pitch?, hq?, full?, tiling?, displacement?}` (PNG up
+to 2048), `package_open {path}`, `package_save {path?}`, `bitmap_import {path, name?}`, `outputs_export {dir,
+format?, depth?, size?, outputs?, pattern?, graph?, colorSpaces?}`, `material_export {path, graph?}`.
+Window-only (they act on the open window): `view_screenshot`, `ui_screenshot`, `ui_inspect`, `ui_menu_invoke`,
 `ui_input`. Tools may be deferred: load their schemas first.
 
 - **Only the aggregated ArtCraft server?** If the tools above (`graph_new`, `node_add`, ...) are not exposed directly but
   `craft_list_apps`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and
   `craft_call_tool {app, tool, arguments}` are (Launcher's "AI agents" server), take the app id from
   `craft_list_apps {}`, search with `app` set to it (`query:"export"`), describe the tool, then call it with the
-  same tool names and arguments as listed here. If it answers that AI agents are turned off, tell the user to
-  enable Launcher > Settings > AI agents; never flip that switch yourself. The four `craft_*` schemas were
-  read from `craft-ai-mcp --stdio`; MaterialCraft's tools through it were not exercised.
+  same tool names and arguments as listed here. If it answers that agents are turned off, tell the user to
+  enable Launcher > Settings > AI agents (`Let AI agents use Craft apps`); never flip that switch yourself. The
+  gateway starts an app on the first call, and an app takes agents into its open window only with the `AI-MCP`
+  flag on. The gateway design is documented in `storytold/craft-ai-integrations` `docs/CRAFT-AI-MCP.md` (read
+  from the default branch, not run here); MaterialCraft's tools through the gateway were not exercised.
+- **Window or headless.** `materialcraft-cli mcp` sends each call to the open window while agents may use MaterialCraft (Edit > Preferences > AI Agents > Let AI agents use this window; with the suite's AI-MCP flag, ArtCraft Launcher > Settings > AI agents instead). Files are then opened and saved only in the agent folders (`agent_folders` lists them; `Documents/ArtCraft/Agents/MaterialCraft` by default). The roots do not change them; they replace them only in a session without a window. While MaterialCraft is closed, `--when-closed launch|headless|error` (or that page's choice) decides: open it, work without a window, or report an error. Otherwise (agents may not use the window), and with `--headless`, the session has no window and file access only below the roots, under the root rules below. `--bridge` is deprecated. `materialcraft-cli --help` lists the flags (`mcp --help` is rejected by 0.5.0). Only `--headless` was run here; window routing was not exercised.
 - **File access is by roots.** `materialcraft-cli mcp --read-root DIR --write-root DIR` (also spelled
   `--automation-read-root/--automation-write-root`; repeat for more). Paths in tools are **relative to the
   root, forward slashes, no `..`**. Without a root the server still builds graphs and renders, but every file
@@ -98,7 +100,7 @@ Scale to the request: a clean painted-metal sheet is a handful of nodes, not a 6
   {filter:"output"}` lists all). Colour outputs use `color_mode:true` on uniform/pixel nodes, data maps false.
 - **Expose** a knob: `command_run graph.exposed.add {label, bind:{node, param}}` returns `{id}` (verified: the id
   is the bound parameter's name, e.g. `color`); `graph.exposed.set {id, value}`; presets with
-  `graph.preset.save/apply`. Exposed ids are the keys for `material_export {values}` and for TextureCraft.
+  `graph.preset.save/apply`. Exposed ids are the keys for `graph.exposed.set`, `material.cook {values}`, `materialcraft-cli cook/export --set`, and for TextureCraft's linked sliders. `material_export` takes no `values`: set them in the graph before exporting.
 - **Size and format**: `graph.size {width,height}` (powers of two, 16..8192), `graph.format {format:u8|u16|f16|f32}`,
   `graph.seed`, `graph.context {physicalSize, tiling}`; node-level base params via `graph.node.base`.
 - **Organize**: `graph.frame.add`, `graph.comment.add`, `graph.node.rename`; name every output and knob.
@@ -155,20 +157,21 @@ The headless session has no window, so the user cannot see the graph until the r
   colorSpaces?}` cooks at full size and writes one file per Output (verified names: `<graph>_basecolor.png`,
   `_normal`, `_roughness`, `_metallic`, `_height`, `_ambientocclusion`). Default colour space: sRGB for colour usages,
   raw for data; `colorSpaces:{normal:"linear"}` overrides. Use 16-bit for height/normal; EXR/HDR for float.
-- **Portable material for TextureCraft**: `material_export {path:"name.mcmat", size, values:{<exposed id>: v}}`
-  (verified: zip with `material.json`, `maps/*.png`, `source.sbs`; an unknown exposed id fails with `no input ...`).
-- **Hand-off caveat (verified, 0.4.1 -> TextureCraft 0.6.1)**: the `.mcmat` written by 0.4.1 has manifest
-  `version: 2`; TextureCraft 0.6.1 refuses it (`MaterialCraft material version 2 (this version reads up to 1)`),
-  and its `.mcraft` loader failed on the 0.4.1 archive (`specified file not found in archive`). Until a
-  TextureCraft release reads version 2, export the maps with `outputs_export` and use them in TextureCraft as
-  image layers; tell the user the live exposed sliders are lost on that route.
+- **Portable material for TextureCraft**: `material_export {path:"name.mcmat", graph?}` (verified on 0.5.0:
+  returns `{"bytes":N,"path":...}`). `values` is rejected (`unknown field \`values\`, expected \`path\` or
+  \`graph\``), so exposed-parameter values cannot be passed to this tool; set them in the graph first.
+- **Hand-off (verified 0.5.0 -> TextureCraft 0.7.3)**: both routes below gave a `.mcmat` that TextureCraft 0.7.3 `material_load {path}` loaded (headless `texturecraft-cli mcp`, after `project_new {mesh:"crate"}`):
+  - `material_export {path:"via_mcp_export.mcmat"}` from a headless `materialcraft-cli mcp` session, 1254 bytes: loaded as layer 5.
+  - `materialcraft-cli publish hand_off_test.sbs cli_publish.mcmat --graph hand_off_test`, 1254 bytes, same `source.sbs` inside: loaded as layer 7.
+  Both have manifest `{"version":3}` and a material link to the graph with six outputs (baseColor, normal, roughness, metallic, height, ambientOcclusion). Not checked: the texture set the layer landed on and the exposed sliders. The 0.4.1 -> 0.6.1 version 2 rejection no longer applies to v3. For an older TextureCraft, export
+  maps with `outputs_export` and use them as image layers; the live sliders are lost on that route.
 - Verify the export: list the written files, check size/depth (`file`, `identify` or `ffprobe` if available)
   and look at one map. Report absolute paths.
 
 ## 7. Gotchas
 
-- Doc/README drift in 0.4.1: template names (above), the `.mcraft` statement, and node counts (docs say 30
-  main-graph entries, `nodes` lists 29): trust `library_list`/`graph.templates`.
+- Doc/README drift seen in 0.4.1: template names (above), the `.mcraft` statement, and node counts (docs said 30
+  main-graph entries; `nodes` lists 29 on both 0.4.1 and 0.5.0): trust `library_list`/`graph.templates`.
 - `node_param` returns `null` on success and `no node N` for a bad id; ids come from `session_inspect`.
 - Exposed `values` keys are exposed ids, not labels.
 - `view_render` is CPU, up to 2048 px: keep drafts at 256-512; `hq`/`full` are slower.

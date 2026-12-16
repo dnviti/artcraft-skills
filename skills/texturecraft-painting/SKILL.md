@@ -12,15 +12,15 @@ metadata:
 TextureCraft is an open-source 3D texture painter (in active development). A project (`.tcraft`, lossless)
 holds a mesh, one **texture set per material** (each with PBR channels), a layer stack per set (fill, paint,
 folders, masks, generators, filters), baked mesh maps and cameras. Every action is an engine command. You drive
-it with the `texturecraft` MCP server (headless engine) or `texturecraft-cli`.
+it with the `texturecraft` MCP server (the open window or a headless engine) or `texturecraft-cli`.
 
-Facts below are anchored to **TextureCraft v0.6.1** (release tag `v0.6.1`, its `docs/control-protocol.md` and
-`docs/features.md` at that tag) and to the installed 0.6.1 `texturecraft-cli` (`tools/list`, `commands`, and a
-project/bake/paint/render/export workflow run in a scratch folder). v0.6.1 is an updater-only patch release on
-top of 0.6.0. Trust live tool output over this text.
+Facts below are anchored to **TextureCraft v0.7.3** (release tag `v0.7.3`) and to the installed 0.7.3
+`texturecraft-cli` (`mcp` `tools/list`, `command_run export.presets`, and a MaterialCraft 0.5.0 hand-off checked headlessly: `material_export` and `publish` files loaded with `material_load`, in a
+scratch folder). Release-note items for 0.7.0-0.7.3 that were not run here are marked "documented, not run".
+Trust live tool output over this text.
 
 - Command ids and params worth knowing: `references/command-catalog.md`
-- Siblings: `materialcraft-materials` (procedural materials; see the hand-off caveat in section 6),
+- Siblings: `materialcraft-materials` (procedural materials; see the hand-off notes in section 6),
   `solidcraft-cad` (the model), `photocraft-images` (2D texture sources and retouch).
 
 **Surfaces have a history; the default one is the smart material.** Left alone you will fill a base colour,
@@ -30,23 +30,28 @@ and a rule (e.g. no dirt on top faces, only two paint colours). Brand or user di
 
 ## 0. Tools and file access
 
-Headless MCP tools (v0.6.1, 18 of the 22 in `tools/list`): `project_new {mesh?, name?, resolution?, template?}`
+MCP tools (v0.7.3, 19 of the 23 in `tools/list` of a headless session): `project_new {mesh?, name?, resolution?, template?}`
 (built-in mesh), `project_open {path}` (a `.tcraft` or a mesh file), `mesh_import {path, resolution?}`,
 `mesh_reimport {path?, preserveStrokes?}`, `project_save {path?}`, `bake {maps?, resolution?, cpu?, ts?}`,
 `bake_mesh_add {path, cage?}` (high-poly or cage), `paint_stroke {points, color?, size?, hardness?, roughness?,
 metallic?, height?, viewport?}`, `resource_import {path}`, `material_load {path}`, `material_save {path, layer?, name?}`,
-`textures_export {dir, preset?, format?, padding?, size?, ts?}`, `mesh_export {path, format?}`, `viewport_render
-{width?, height?, view?, yaw?, pitch?, samples?, bounces?, cpu?}` (PNG up to 2048), `session_inspect {}`,
-`command_list {filter?}`, `command_run {id, params?}`, `command_batch {steps:[{id,params}]}` (stops at first error).
-Bridge-only: `viewport_screenshot`, `ui_screenshot`, `ui_inspect`, `ui_menu_invoke`. Tools may be deferred.
+`textures_export {dir, preset?, format?, padding?, size?, ts?, bitDepth?, dilation?, dithering?, maps?,
+shaderParameters?}` (the 0.7.3 schema keys; only the first set was run), `mesh_export {path, format?}`,
+`viewport_render {width?, height?, view?, yaw?, pitch?, samples?, bounces?, cpu?}` (PNG up to 2048),
+`session_inspect {}`, `agent_folders`, `command_list {filter?}`, `command_run {id, params?}`,
+`command_batch {steps:[{id,params}]}` (stops at first error).
+Window-only: `viewport_screenshot`, `ui_screenshot`, `ui_inspect`, `ui_menu_invoke`. Tools may be deferred.
 
 - **Only the aggregated ArtCraft server?** If the tools above (`project_new`, `bake`, ...) are not exposed
   directly but `craft_list_apps`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and
   `craft_call_tool {app, tool, arguments}` are (Launcher's "AI agents" server), take the app id from
   `craft_list_apps {}`, search with `app` set to it (`query:"bake"`), describe the tool, then call it with the same
-  tool names and arguments as listed here. If it answers that AI agents are turned off, tell the user to enable
-  Launcher > Settings > AI agents; never flip that switch yourself. The four `craft_*` schemas were read from
-  `craft-ai-mcp --stdio`; TextureCraft's tools through it were not exercised.
+  tool names and arguments as listed here. If it answers that agents are turned off, tell the user to enable
+  Launcher > Settings > AI agents (`Let AI agents use Craft apps`); never flip that switch yourself. The gateway
+  starts an app on the first call, and an app takes agents into its open window only with the `AI-MCP` flag on.
+  The gateway design is documented in `storytold/craft-ai-integrations` `docs/CRAFT-AI-MCP.md` (read from the
+  default branch, not run here); TextureCraft's tools through the gateway were not exercised.
+- **Window or headless.** `texturecraft-cli mcp` sends each call to the open window while agents may use TextureCraft (Edit › Settings › AI Agents › Let AI agents use this window; with the suite's AI-MCP flag, ArtCraft Launcher › Settings › AI agents). Files are then opened and saved only in the agent folders (`agent_folders` lists them; `Documents/ArtCraft/Agents/TextureCraft` by default), and given roots replace them. While TextureCraft is closed, `--when-closed` decides: open it, work without a window, or report an error. `--headless` makes a session without a window, with file access only below the roots; it stays so until the MCP client restarts it. `--bridge` is deprecated. Only `--headless` was run here; window routing was not exercised.
 - **File access is by roots**: `texturecraft-cli mcp --read-root DIR --write-root DIR` (also spelled
   `--automation-read-root/--automation-write-root`). Tool paths are **relative to the root, forward slashes,
   no `..`**. Without roots, `project_new`, painting, baking and rendering work, but every file tool answers
@@ -89,8 +94,8 @@ Scale to the request: one prop and one wear pass, not forty layers.
   `layer.blend {layer, channel|all, mode, opacity}`, `layer.fill.set {layer, channel, color|value|procedural|image,
   ...}` (only on fill layers), `layer.fill.projection`, `layer.move/duplicate/rename/select/visible`.
 - **Masks and effects**: `mask.add.black|white|colorSelection`, `effect.add.generator {generator: edgeWear|dirt|
-  thinAreas|curvature|ambientOcclusion|position|direction, level, softness, noise, invert, mode, target?: mask|content}`
-  (verified on a black mask after `bake`), `effect.add.levels/filter/fill/paint/compare/anchor`, `effect.set`, `filter.list`.
+  fiberGlassEdgeWear|thinAreas|curvature|ambientOcclusion|position|direction, level, softness, noise, invert, mode, target?: mask|content}`
+  (verified on 0.6.1 on a black mask after `bake`), `effect.add.levels/filter/fill/paint/compare/anchor`, `effect.set`, `filter.list`.
   `layer.set {heightMask, geometryMask}` limit a layer by height or mesh part.
 - **Smart materials and masks**: `material.list` (ids such as `steel`, `copper`, `brass`), `material.apply {material}`,
   `mask.smart.list` (`edge_wear`, `dirt_cavities`, `dust_top`, `rust_leaks`, `scratches`, `paint_chips`, ...),
@@ -158,20 +163,25 @@ The headless session has no window, so the user cannot see the work until the re
 
 ## 6. Export (after acceptance)
 
-- **Textures**: `textures_export {dir, preset?, format?, padding?, size?, ts?}`. Presets from
-  `command_run export.presets`: `Document channels + Normal + AO` (default), `glTF PBR Metal Roughness`,
-  `Unreal Engine (Packed)`, `Unity HDRP (Mask Map)`, `Unity Standard (Metallic Smoothness)`,
-  `Blender (Principled BSDF)`, `Godot 4 (ORM)`, `OpenPBR (separate maps)` and more; `export.plan {preset}` lists
-  the files without writing. Verified: default preset wrote `<project>_<set>_<channel>.png` for every set
-  (baseColor, metallic, roughness, height, normal); an unknown preset fails with `unknown export preset`.
+- **Textures**: `textures_export {dir, preset?, format?, padding?, size?, ts?}` (plus the 0.7.3 schema keys listed in
+  section 0). Presets from `command_run export.presets` (verified on 0.7.3, 17 built-in entries):
+  `Document channels + Normal + AO (No Alpha)` (first entry, 72 maps), `glTF PBR Metal Roughness`,
+  `Unreal Engine (Packed)`, `Unreal Engine Subsurface Profile (Packed)`, `Unity HDRP (Mask Map)`,
+  `Unity Standard (Metallic Smoothness)`, `Unity URP Lit (Metallic Smoothness)`, `Blender (Principled BSDF)`,
+  `Godot 4 (ORM)`, `OpenPBR (separate maps)`, `USD Preview Surface (separate maps)`,
+  `Redshift Standard Material (separate maps)`, `Roblox SurfaceAppearance (separate maps)`,
+  `Sketchfab Metalness (separate maps)`, `glTF Specular Glossiness (archived extension)`, `Separate maps`,
+  `Mesh maps`; `export.plan {preset}` lists the files without writing. Verified on 0.6.1: the default preset wrote
+  `<project>_<set>_<channel>.png` for every set (baseColor, metallic, roughness, height, normal); an unknown preset
+  fails with `unknown export preset`. The 0.7.3 file naming was not re-run.
   Formats png jpg tga tif bmp webp exr hdr; padding `none|dilation|infinite`; `ts` selects texture sets
   (index, list, `"all"`, `"selected"`). `textures_export` has no colour-space or normal-format argument: for
   DirectX normals set `textureSet.settings {normalFormat:"directX"}` before exporting (command from the tool
   list, not exercised), and expect sRGB colour maps for 8/16-bit files (release docs).
 - **Mesh with textures**: `mesh_export {path:"out.glb"}` (obj, glb, usda, usdc, usdz; verified glb).
-- **Hand-off from MaterialCraft (verified caveat)**: a `.mcmat` from MaterialCraft 0.4.1 has manifest
-  `version: 2` and TextureCraft 0.6.1 rejects it (`MaterialCraft material version 2 (this version reads up to 1)`);
-  its `.mcraft` loader also failed on a 0.4.1 `.mcraft`. Route that works: export maps from MaterialCraft, then
+- **Hand-off from MaterialCraft (verified 0.5.0 -> 0.7.3)**: `material_load {path}` loaded a `.mcmat` from MaterialCraft 0.5.0 both when it came from `material_export` (headless MCP, layer 5) and from `materialcraft-cli publish` (layer 7). Both have manifest `version: 3` and a material link to the graph with six outputs. Not checked: the texture set the layer landed on and the exposed sliders. Older `version: 2` files from MaterialCraft 0.4.1 were rejected by TextureCraft
+  0.6.1 (`MaterialCraft material version 2 (this version reads up to 1)`) and not re-tested on 0.7.3; the `.mcraft`
+  loader also failed on a 0.4.1 `.mcraft` (0.6.1). For a file this version does not load, export maps from MaterialCraft, then
   `resource_import` + `layer.add.image` (base colour) and `layer.fill.set {channel:"normal", image, normalFormat:
   "openGl"}` on a fill layer. Live exposed sliders (`material.link.*`) only work for a `.mcmat` this version can read.
 - Report absolute paths; verify files and look at one map.

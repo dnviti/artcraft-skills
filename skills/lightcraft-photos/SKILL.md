@@ -9,8 +9,8 @@ metadata:
 
 # LightCraft photos
 
-LightCraft is an open-source (alpha; this skill is verified against v0.22.0, release notes at
-github.com/storytold/lightcraft/releases/tag/v0.22.0 and the installed `lightcraft-cli` 0.22.0 from the RPM),
+LightCraft is an open-source (alpha; this skill is verified against v0.23.0, release notes at
+github.com/storytold/lightcraft/releases/tag/v0.23.0 and the installed `lightcraft-cli` 0.23.0 from the RPM),
 non-destructive photo library and raw developer: library
 (albums, folders, stacks, ratings, flags, labels, keywords, smart search), develop (light, colour,
 curves, grading, detail, optics, geometry, masks, spots, lens blur), presets/profiles, merge (HDR, panorama),
@@ -31,14 +31,13 @@ chooses between, and a viewer who did not develop them. The photographer's own l
 
 ## 0. Ground rules for the tools
 
-MCP tools (names as `mcp__lightcraft__<tool>`): helpers `import`, `query_photos`, `select_photos`,
-`list_controls`, `get_develop`, `set_develop`, `apply_preset`, `crop`, `render_preview`,
-`render_photo`, `export`, `doc_inspect`, and the generic `list_commands` (= `command_list`),
-`run_command` (= `command_run`), `command_batch`. Unless the server is started with `--compact`, every
-command is *also* a tool `cmd_<id with . as _>` (407 of them in 0.22.0, e.g. `cmd_photo_rate`): ignore those,
-use `run_command`. `lightcraft-cli mcp --compact` lists only the 17 helper tools above (every command stays
-reachable through `run_command`); prefer it when registering the server. All tools are deferred: load the
-schemas you need with ToolSearch (`select:mcp__lightcraft__run_command,mcp__lightcraft__list_commands,...`
+MCP tools (names as `mcp__lightcraft__<tool>`, 16 in `tools/list` of 0.23.0): helpers `import`, `query_photos`,
+`select_photos`, `list_controls`, `get_develop`, `set_develop`, `apply_preset`, `crop`, `render_preview`,
+`render_photo`, `export`, `doc_inspect`, `agent_folders`, and the generic `command_list`, `command_run`,
+`command_batch`. The 0.22.0 names `list_commands` and `run_command` are kept as aliases (release notes, #5044;
+alias calls not run). Neither mode of `lightcraft-cli mcp` (default or `--compact`) listed any `cmd_<id>` tool in
+0.23.0, so use `command_run`. `--compact` is the default now (still accepted). All tools are deferred: load the
+schemas you need with ToolSearch (`select:mcp__lightcraft__command_run,mcp__lightcraft__command_list,...`
 or query `+lightcraft`, max_results 30) before calling them.
 
 - **Only the ArtCraft aggregate server is exposed** (`craft_list_apps`, `craft_find_tools {app,query}`,
@@ -49,9 +48,9 @@ or query `+lightcraft`, max_results 30) before calling them.
   an optional per-call deadline (600 s by default, up to 3600 s): a call that overruns it makes the gateway stop that app's server, losing unsaved headless work, so save first and give long exports or merges a deadline that fits. The four aggregate
   schemas come from the installed Launcher's `craft-ai-mcp --stdio`; the pass-through of this app's tools
   was not exercised here (switch off).
-- **Discover before guessing.** `list_commands {filter:"mask."}` (or `"keyword."`, `"album."`,
+- **Discover before guessing.** `command_list {filter:"mask."}` (or `"keyword."`, `"album."`,
   `"export."`) returns id, label, `params` doc, `enabled`/`disabled_reason`. Never call it unfiltered
-  (407 commands in 0.22.0). The `params` doc is authoritative; the installed build can differ from docs.
+  (434 commands in 0.23.0). The `params` doc is authoritative; the installed build can differ from docs.
 - **Photos are integer ids.** Most develop commands act on the **active** photo (`select_photos
   {ids, active}`); `set_develop`/`crop`/`export` with an explicit `id` make that photo active and
   replace the selection. `get_develop`, `render_photo`, `render_preview` don't change the selection.
@@ -66,10 +65,21 @@ or query `+lightcraft`, max_results 30) before calling them.
 
 ## 1. Library, persistence and file access: check this first (critical)
 
-Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp --compact` (no `--library`).
+Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp` (no `--library`; `--compact` is the default in 0.23.0).
+- **Where tool calls go (0.23.0 `mcp --help`, documented, not run here: no window was opened).** While the open
+  LightCraft window accepts agents (Settings › AI Agents), each tool call goes to that window, found without a port
+  or token. Otherwise, or with `--headless`, `--demo`, `--library` or file arguments, calls go to an in-process
+  session without a window. `--when-closed launch|headless|error` (Settings › AI Agents › When LightCraft is closed)
+  decides while the app is closed.
+- **Upgrading a library is one-way (0.23.0 release notes, documented, not run).** Once 0.23.0 has upgraded a library,
+  0.22.0 and earlier refuse to open it. The desktop app keeps a copy of the old library files beside it as a way
+  back, but changes made after the upgrade are not in that copy; the web version keeps none. Ask before opening a
+  user's library with 0.23.0. Photos edited before the upgrade keep their look; `Photo ▸ Update to Current Process`
+  moves them to the new tone curves, Whites, brush Flow and Feather and Apple ProRAW rendering (documented, not run).
 Findings from the installed build (0.22.0 probes on disposable libraries):
 
-- **No `--library` means an in-memory session** (`library.info` -> `"persistent": false`). Imports,
+- **Headless without `--library`** (no window accepting agents, or `--headless`) is an in-memory session
+  (`library.info` -> `"persistent": false`). Imports,
   ratings, keywords and develop settings **vanish when the MCP server exits**. Fine for a one-off
   "develop this photo and export it"; wrong for culling or organising work that must last.
 - **Persistent work needs a library directory**: `lightcraft-cli run --library DIR ...` (CLI route,
@@ -83,11 +93,12 @@ Findings from the installed build (0.22.0 probes on disposable libraries):
 - **A library can be open in one process only** (lock file). With an MCP started with `--library DIR`, a
   `lightcraft-cli run --library DIR` failed with "This library is already open in lightcraft-cli 0.22.0 (process N
   on this computer). Close it there first." So an MCP session started with `--library` blocks the CLI and the
-  desktop app on that library, and the other way round. To work with a library the app has open, the app must
-  run with `--control PORT` and the MCP/CLI must connect with `--connect 127.0.0.1:PORT` (not how the MCP is
-  registered by default, so use the CLI route, below, when the user wants the library seen in the app). 0.22
-  writes a library only to the folder it was opened from (release notes).
-- **File access**: unlike PhotoCraft there are no automation roots: any path the OS user can read or
+  desktop app on that library, and the other way round. To work with a library the app has open, the MCP/CLI
+  connects to the open window (see "Where tool calls go" above; 0.23.0 `--connect` is still accepted, documented,
+  not run). 0.22 writes a library only to the folder it was opened from (release notes).
+- **File access**: `agent_folders` (new in 0.23.0) reports `read_folder` (default `~/Documents/ArtCraft/Agents/LightCraft`)
+  and `write_folder`, with `"confined": false`: LightCraft does not restrict agents to those folders yet, so open from
+  `read_folder` and save to `write_folder` yourself. Any path the OS user can read or
   write works (imports, `export path`, `dir`). Writes outside what the user can write give an OS
   "Permission denied". `export` refuses to overwrite a catalogued original or its XMP sidecar (`export.checkTarget`,
   0.15 finding, not re-run). Relative paths resolve against the server's working directory: always pass absolute paths.
@@ -305,8 +316,8 @@ so the user cannot see the work until the real app opens the library it was save
    cleanup before explicit acceptance. Silence or a vague reaction is not acceptance. Unless the user
    asked up front for the export to be produced straight away, the final export happens after
    acceptance.
-4. **Loop on changes**: apply them (CLI route against the library, with the app closed or via
-   `--control`), redo the verify loop for what changed, reopen/refresh, ask again.
+4. **Loop on changes**: apply them (the open window, or the CLI route against the closed library),
+   redo the verify loop for what changed, reopen/refresh, ask again.
 5. **Inside a subagent** (cannot talk to the user): do steps 1 and 2, then return the library path,
    the photo ids / output paths, a short summary of what was done, and state clearly that **user
    approval is pending**. The orchestrator asks the user and relays changes; the final export waits

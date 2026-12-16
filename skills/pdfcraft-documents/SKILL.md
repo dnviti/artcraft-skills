@@ -21,7 +21,7 @@ does what, how to verify, and how to hand the file to the user**.
 ## 0. Ground rules for the tools
 
 Tool count depends on how the server starts (evidence: `tools/list` of the installed 0.22.0 and of the
-official v0.23.1 `pdfcraft-cli mcp`): the default lists **216 tools** (0.22.0; **217** in v0.23.1, which
+official v0.23.2 `pdfcraft-cli mcp`, run headless): the default lists **216 tools** (0.22.0; **217** in v0.23.2, which
 adds `bookmark_suggest`); `pdfcraft-cli mcp --compact` lists 17 (`doc_open`, `doc_info`, `doc_save`,
 `doc_close`, `page_render`, `text_extract`, `text_find`, `doc_combine`, `doc_split`, `edit_undo`,
 `command_list`, `command_run`, `command_batch`, `doc_inspect`, `render_preview`, `tool_search`, `tool_call`).
@@ -54,7 +54,8 @@ is ~68 KB (0.22.0), always pass `filter`. Unknown params are ignored with a warn
 - Text edited or added: Western European (WinAnsi) in the standard fonts (helvetica/times/courier) is always
   safe. Beyond that, per the tool schemas: `page_add_text` also draws Arabic, Hebrew or Thai when the build has
   those faces (exercised on 0.22.0: Hebrew accepted, Cyrillic and Chinese refused with "the standard fonts can't
-  draw ..."); `text_edit` falls back to bundled faces (Japanese, and Inter for Latin/Greek/Cyrillic) when the
+  draw ..."); on v0.23.2 Cyrillic is accepted (exercised headless; the render was not inspected) and Chinese is not re-tested.
+  `text_edit` falls back to bundled faces (Japanese, and Inter for Latin/Greek/Cyrillic) when the
   source font cannot show a character; `doc_create from:"text"` sets Cyrillic/Greek in Inter (exercised).
   Characters no face can draw are refused or, in form fields and Fill & Sign text, saved and drawn as `?`
   (read `warnings`).
@@ -237,5 +238,6 @@ so the user cannot see the result until you save it and open the real app on it.
 ## 9. Versions covered
 
 Checked against the installed **PdfCraft 0.22.0** (RPM; `tools/list`, schemas and the exercised runs marked
-"exercised") and the official **v0.23.1** release (tag notes, `docs/mcp.md`, source diff v0.22.0..v0.23.1 and
-its CLI binary). Differences between them are listed in `references/gotchas.md`, "Release differences".
+"exercised") and the official **v0.23.2** release: tag notes, `docs/mcp.md` (identical to 0.22.0), `tools/list` and
+headless runs of its `pdfcraft-cli` (217 tools; the runs on v0.23.2 are marked "exercised on v0.23.2"). The v0.23.2
+GUI and web notes are documented, not run. Differences are listed in `references/gotchas.md`, "Release differences".

@@ -14,8 +14,7 @@ TOC, footnotes, comments, track changes, equations, shapes, charts). Its native 
 (it also reads/writes .doc, .odt, .rtf, .md, .tex, .html, .txt and exports .pdf/.png). You drive it
 through the `wordcraft` MCP server; this skill says what to build, in what order, and how to verify it.
 
-Written against WordCraft 0.19.1 (release `storytold/wordcraft` v0.19.1 and the installed
-`wordcraft-cli 0.19.1 mcp`, `tools/list` plus real calls in a throwaway session). Where a point is only
+Written against WordCraft 0.21.0 (installed `wordcraft-cli 0.21.0`: `tools/list`, `commands --json` and real calls in a headless throwaway session). Where a point is only
 documented in a tool schema or the release notes and was not run, it says so; on another build
 re-check `tools/list` and `list_commands`.
 
@@ -24,16 +23,17 @@ re-check `tools/list` and `list_commands`.
 MCP tools (deferred: load schemas first with ToolSearch, e.g. `+wordcraft`, max_results 30):
 `new_document`, `open_document`, `save_document`, `list_documents`, `type_text`, `select_text`,
 `insert_table`, `execute`, `batch`, `list_commands`, `inspect_document`, `get_text`, `render_page`,
-`parity`, plus desktop-only `screenshot`, `click`, `key`, `ui_inspect` (they need the app attached
-through `wordcraft-cli mcp --connect HOST:PORT`; the default MCP session is headless and has no window).
+`parity`, `agent_folders`, plus desktop-only `screenshot`, `click`, `key`, `ui_inspect` (they need the open
+WordCraft window with AI agents on: ArtCraft Launcher › Settings › AI agents; the headless MCP session has
+no window). `--connect HOST:PORT` is deprecated and ignored in 0.21.0.
 
 - **Everything is a command** (`execute {command, params}`, or `batch {commands:[{command,params}], keepGoing?}`;
   batch stops at the first error). Command ids are dotted: `text.insert`, `para.style`,
   `format.bold`, `insert.table`... **`type_text` is an MCP tool, not a command id**: inside `batch`
   use `text.insert`.
-- **Discover, do not guess.** `list_commands {query}` returns the full catalog (674 commands in 0.19.1,
+- **Discover, do not guess.** `list_commands {query}` returns the full catalog (685 commands in 0.21.0,
   ~176k chars unfiltered: always pass a narrow `query` such as `"table."`, `"para.spacing"`,
-  `"insert.chart"`). Trust its param docs over memory; since 0.19.1 they spell out required inputs.
+  `"insert.chart"`). Trust its param docs over memory; they spell out required inputs.
 - **The caret is the cursor of everything.** Commands act on the selection/caret. Positions are
   `{story:"body", path:[block, (row, cell, block)...], off: offset}`. Every command returns the new
   selection; use it to know where you are.
@@ -54,14 +54,14 @@ through `wordcraft-cli mcp --connect HOST:PORT`; the default MCP session is head
   with `doc` into a background document marks only that one dirty). A wrong or closed id is an error
   (`no open document has id N`). With more than one open, always pass `doc`.
 - **File roots.** A server started with `--automation-read-root DIR` / `--automation-write-root DIR`
-  (headless only, not with `--connect`) refuses other paths with `automation path rejected: outside the
+  (headless sessions; a 0.21.0 headless session needs both roots, per `--help`) refuses other paths with `automation path rejected: outside the
   write root ...` (exercised). That is a permission grant, not a bug: work inside those folders, or tell
   the user which root to widen. Do not switch to `wordcraft-cli` or another interface just to reach the
   refused path. `--author NAME` sets who tracked changes and comments are by (exercised: the name lands
   in `w:author` of the saved .docx).
 - **Only the aggregated ArtCraft server?** If the `wordcraft` MCP tools above are not exposed directly
   but `craft_list_apps`, `craft_find_tools`, `craft_describe_tool` and `craft_call_tool` are (Launcher
-  0.20.7, `craft-ai-mcp --stdio`), use them with `app:"wordcraft"` everywhere: `craft_find_tools
+  0.21.0, `craft-ai-mcp --stdio`), use them with `app:"wordcraft"` everywhere: `craft_find_tools
   {app:"wordcraft", query:"table"}`, `craft_describe_tool {app:"wordcraft", tool:"insert_table"}`, then
   `craft_call_tool {app:"wordcraft", tool:"execute", arguments:{command:"para.style", params:{style:"Title"}}}`.
   Tool names and arguments are the ones listed above; describe a tool before first use. `timeoutSeconds`
@@ -168,7 +168,7 @@ spaceAfter, lineSpacing, align}}`), so every paragraph stays consistent; use `de
 - **Headings**: a real scale (e.g. Title 28, H1 20, H2 16, H3 13) with more space before than
   after; colour from one accent; never fake a heading with bold Normal text (it kills the TOC and
   navigation). Keep with next (`para.keepNext`) on headings, `para.keepLines` on short blocks.
-- **Fonts**: the default theme uses Aptos, which may be missing here and fall back silently; check
+- **Fonts**: the default theme uses Inter (bundled since 0.21.0; a new blank document has Inter in its theme and styles, exercised). Still check
   `font.list {all:true}` and prefer an installed family chosen for the reader (e.g. a less default
   humanist sans or text serif the machine has, such as Source Sans 3 or Source Serif 4); Carlito and
   Liberation are metric fallbacks, not a choice. Use at most two families. `font.add {path}` loads a TTF/OTF.
@@ -182,8 +182,8 @@ spaceAfter, lineSpacing, align}}`), so every paragraph stays consistent; use `de
   paper of the system region (A4, or Letter in Letter regions; a blank document here came out Letter),
   so always set `layout.size` to what the brief needs.
 - **Fit to one page**: for a letter, resume or one-pager that spills a few lines onto page 2, run
-  `layout.fitOnePage` (0.19.1 release notes; params `maxDeltaPt`, `stepPt`, `adjustSpacing`) instead of
-  shrinking fonts by hand. Exercised: it brought a 2-page draft down to 1 when the overflow was small. It
+  `layout.fitOnePage` (params `maxDeltaPt`, `stepPt`, `adjustSpacing`; documented in the 0.19.1 release notes) instead of
+  shrinking fonts by hand. Exercised on 0.19.1: it brought a 2-page draft down to 1 when the overflow was small. Exercised on 0.21.0: on a document that already fits it returns the error below. It
   errors (`The document already fits on one page.`, `no permitted typography adjustment could remove a
   page`, `content on the final page exceeds limits for aesthetic page reduction`) when it cannot: then
   cut text or change margins. It adjusts type and spacing, so `inspect_document` and render the page
@@ -250,20 +250,29 @@ After each major step:
 - Save to a temp dir for experiments; never leave test files around.
 - Do the PDF export only after the user accepted the document (or when they asked for the PDF
   together with the document: still show the .docx first).
-- Standalone `wordcraft-cli` (0.19.1 `--help`) is for work the user asked for or authorized outside the
+- Standalone `wordcraft-cli` (0.21.0 `--help`) is for work the user asked for or authorized outside the
   MCP session, in a scratch directory (never as a way around an MCP path refusal, see section 0): `convert in.docx out.pdf
   [--strict] [--markup] [--update-fields]`, `render in.docx out.png [--page N] [--scale S] [--strict]`,
   `info|text|inspect <file>`, and `run [--file F | --template T] [--script FILE|-]
   [--cmd 'id={json}'...] [--save OUT] [--author NAME]`. Exercised: `render --strict`,
   `convert --strict --markup`, `run --template blank --cmd ... --author NAME --save out.docx`. A
   `--script` JSON file is `{"template":"letter","commands":[{"command":"text.insert","params":{"text":"..."}}],"save":["a.docx","a.pdf"]}`
-  and saves several formats in one run (documented in `--help`, not run).
+  and saves several formats in one run. Exercised on 0.21.0: the script's `save` list plus a repeated `--save` wrote every output in one run; `validate <file>` exits 0 on a good file; `convert` to `.md`, `render` to `.png`, and `convert --strict` to `.pdf` all succeeded, and `pdftoppm` rendered the PDF. `convert --update-fields` is in `--help` only (not run).
 
 ## 7. Top gotchas
 
 - `type_text` with `\t` does not move between table cells; use `text.tab`. `\n` is a soft line
   break unless `paragraphs:true`.
 - In `batch`, ids are command ids (`text.insert`), not tool names (`type_text` fails with "unknown command").
+- `styles.modify` `para.lineSpacing` takes `rule` as `multiple`, `atLeast` or `exactly`; `"auto"` is rejected (`unknown variant auto`). Exercised: `{rule:"multiple", value:1.1}`.
+- Paragraph and character parameters are strict: an unknown key errors (`unknown field after`). Use `spaceBefore`/`spaceAfter` in `para`. `format.font` takes `name` (`{font}` is rejected); `styles.modify` `chr` takes `font`. Exercised.
+- `para.numbering {kind:"numbered"}` switches the style to `ListParagraph`; `{off:true}` restores `Normal`. Exercised.
+- `para.pageBreakBefore {value:true}` sets the property; `{}` writes it off. Deleting the paragraph before a block with `pageBreakBefore` (select the range from its start to the next block's start, then `text.delete`) dropped that property on the following block (exercised). Set it again after any delete and check the saved .docx.
+- Table cell addresses are `{story:"body", path:[tbl,row,col,0], off}`, and `off` counts UTF-8 bytes: an offset inside a multibyte character snaps before it (exercised: `off:4` inside `é` left the caret at 3).
+- Header row: select the cells, then `table.shading {color}` and `format.bold {value:true}` (exercised: both cells shaded and bold in the .docx).
+- Code lines: `styles.create {name, basedOn:"Normal"}`, then `para.shading {color, paragraph:true}` on the paragraph (exercised: `w:shd` fill present).
+- `text.pageBreak` writes `w:br w:type="page"` in the .docx (exercised).
+- `layout.fitOnePage` on a document that already fits returns `The document already fits on one page.` (exercised).
 - New paragraphs copy the previous paragraph's style (a heading continues as a heading): reset with
   `para.normal` / `para.style`.
 - Bulleted/numbered state also carries to the next paragraph; turn it off with `para.bullets {off:true}`.
@@ -293,8 +302,8 @@ window, so the user cannot see the document until you save it and open the real 
    (`wordcraft [--sample] [--control PORT] [FILE...]` is the desktop app, `/usr/bin/wordcraft`;
    `.docx` is its native format, also associated via `ai.storyteller.wordcraft.desktop`, so
    `setsid xdg-open /abs/path/document.docx >/dev/null 2>&1 &` works when WordCraft is the default
-   handler.) If the app is already open and bridged on this document, do not launch a second copy.
-   Do not use `--control` unless the user wants live agent control.
+   handler.) If WordCraft is already open on this document (agents may be working in that window), do not
+   launch a second copy; ask the user to reload.
 3. **Stop and ask.** Give the user the full file path and ask them to accept the document or
    describe the changes. Never continue on your own: no PDF/other-format export, no sending,
    no further handoff before explicit acceptance. Silence or a vague reaction is not acceptance.

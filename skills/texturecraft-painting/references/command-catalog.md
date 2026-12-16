@@ -1,7 +1,8 @@
-# TextureCraft command catalog (v0.6.1)
+# TextureCraft command catalog (v0.7.3)
 
-From `texturecraft-cli commands` (177 commands) of the installed 0.6.1 build and the control protocol doc at tag
-`v0.6.1`. `command_list {filter}` is the live source. Over MCP use the workspace tools for anything with a host
+From `texturecraft-cli commands` (251 commands) of the installed 0.7.3 build. Every command id below was checked
+against that listing; the parameters were carried over from the 0.6.1 catalog and re-checked only where noted.
+`command_list {filter}` is the live source. Over MCP use the workspace tools for anything with a host
 path (`project_open/save`, `mesh_import/export/reimport`, `bake_mesh_add`, `resource_import`, `material_save/load`,
 `textures_export`); the same-named `file.*`, `resource.import`, `material.save/load`, `bake.highPoly.add` and
 `file.exportTextures` commands are refused there. `layer`/`ts`/`effect` default to the current selection.
@@ -37,7 +38,7 @@ path (`project_open/save`, `mesh_import/export/reimport`, `bake_mesh_add`, `reso
 | `layer.instance`, `layer.instantiateAll {layer?, copy?}`, `layer.pasteInstance` | linked copies across texture sets |
 | `mask.add.white/black/colorSelection`, `mask.invert/clear/remove/toggle` | `{layer?}` |
 | `mask.smart.list` / `mask.smart.apply` | `{name: id}`: `edge_wear`, `edge_chipped`, `dirt_cavities`, `dust_top`, `rust_leaks`, `scratches`, `grunge`, `paint_chips`, `edges_soft`, `thin_areas`, `moss_top`, ... |
-| `effect.add.generator` | `{layer?, generator: edgeWear\|dirt\|thinAreas\|curvature\|ambientOcclusion\|position\|direction, level?, softness?, noise?, invert?, mode?: edges\|cavities\|both\|raw, sizes?, target?}` |
+| `effect.add.generator` | `{layer?, generator: edgeWear\|dirt\|fiberGlassEdgeWear\|thinAreas\|curvature\|ambientOcclusion\|position\|direction, level?, softness?, noise?, invert?, mode?: edges\|cavities\|both\|raw, sizes?, target?}` |
 | `effect.add.levels/filter/fill/paint/compare/anchor`, `effect.set/move/remove/duplicate/histogram` | `filter.list` names the filters (hsl, levels, blur, gradientMap, warp, ...) |
 | `material.list` / `material.apply` | `{material: id\|label, above?, inside?, index?}` (`steel`, `steel_stainless`, `iron`, `cast_iron`, `copper`, `brass`, `bronze`, `gold_polished`, `silver`, `aluminium`, ...) |
 | `material.load` / `material.save` | `.tcmat`, `.mcmat`, `.mcraft` (use `material_load`/`material_save`) |
@@ -65,7 +66,8 @@ thickness?, bentNormal?, ...}`, `bake.highPoly.add/remove/list`, `bake.cage.set/
 
 `viewport.view {mode: material\|uvChecker\|mask\|<channel>\|map:<id>}`, `viewport.frame`, `camera.set/get/add/select/list`
 (`camera.set {yaw,pitch,distance,fov,target,ortho}`), `display.set {environment, exposure, toneMapping, shadows,
-aoIntensity, bloom, ...}`, `export.presets/plan/preset.get/save/remove`, `file.exportTextures` (`textures_export`),
+aoIntensity, bloom, ...}`, `export.presets`, `export.plan {preset?, ts?, format?, bitDepth?, dithering?, size?, colorSpace?, maps?}` (lists the
+outputs without writing), `export.preview`, `export.preset.get/save/remove`, `file.exportTextures` (`textures_export`),
 `file.exportMesh {path, format?}` (`mesh_export`).
 
 ## CLI equivalents (read-only or scratch use)
@@ -83,7 +85,11 @@ These do not apply the MCP roots; use them only when the user asked for the CLI 
 
 ## Evidence
 
-Exercised in a scratch folder with the 0.6.1 headless MCP: `project_new` (crate, sphere, cube), `bake` (GPU),
+On 0.7.3 (scratch folder): `command_list`, `command_run export.presets` (17 entries), `tools/list` (23 tools), the
+`texturecraft-cli` subcommands above (`--help`), and `material_load` of a MaterialCraft 0.5.0 `.mcmat` (version 3)
+returning a layer id.
+
+On 0.6.1 (scratch folder, not re-run on 0.7.3): `project_new` (crate, sphere, cube), `bake` (GPU),
 `layer.add.fill/paint/image`, `mask.add.black`, `effect.add.generator`, `material.apply`, `mask.smart.apply`,
 `paint_stroke`, `viewport_render` (plain and `samples`), `resource_import`, `textures_export`, `project_save/open`,
 `mesh_export` (glb), `material_save`, `material_load` of a 0.4.1 `.mcmat`/`.mcraft` (both rejected), and the

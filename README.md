@@ -18,25 +18,26 @@ The skills.sh badge above starts rendering after the first installs are recorded
 
 | App / reference release | Skill | Purpose |
 |---|---|---|
-| [FigCraft 0.19.0](https://github.com/storytold/figcraft/releases/tag/v0.19.0) | [`figcraft-design`](skills/figcraft-design) | Design UI screens, design systems and prototypes, and turn designs into frontend code |
-| [WordCraft 0.19.1](https://github.com/storytold/wordcraft/releases/tag/v0.19.1) | [`wordcraft-documents`](skills/wordcraft-documents) | Write and format letters, reports, CVs and contracts as .docx/.pdf |
+| [FigCraft 0.21.0](https://github.com/storytold/figcraft/releases/tag/v0.21.0) | [`figcraft-design`](skills/figcraft-design) | Design UI screens, design systems and prototypes, and turn designs into frontend code |
+| [WordCraft 0.21.0](https://github.com/storytold/wordcraft/releases/tag/v0.21.0) | [`wordcraft-documents`](skills/wordcraft-documents) | Write and format letters, reports, CVs and contracts as .docx/.pdf |
 | [DeckCraft 0.20.0](https://github.com/storytold/deckcraft/releases/tag/v0.20.0) | [`deckcraft-presentations`](skills/deckcraft-presentations) | Build and restyle slide decks (.deckcraft/.pptx/.pdf) |
 | [GridCraft 0.20.0](https://github.com/storytold/gridcraft/releases/tag/v0.20.0) | [`gridcraft-spreadsheets`](skills/gridcraft-spreadsheets) | Build workbooks with formulas, tables, charts and validation |
-| [PdfCraft 0.23.1](https://github.com/storytold/pdfcraft/releases/tag/v0.23.1) | [`pdfcraft-documents`](skills/pdfcraft-documents) | Edit, redact, fill, sign, OCR and make existing PDFs accessible |
-| [PhotoCraft 0.23.1](https://github.com/storytold/photocraft/releases/tag/v0.23.1) | [`photocraft-images`](skills/photocraft-images) | Retouch and composite raster images with layers, masks and filters |
-| [VectorCraft 0.25.1](https://github.com/storytold/vectorcraft/releases/tag/v0.25.1) | [`vectorcraft-illustration`](skills/vectorcraft-illustration) | Draw logos, icons and illustrations; export SVG/PDF/PNG |
-| [SolidCraft 0.53.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.53.0) | [`solidcraft-cad`](skills/solidcraft-cad) | Model parametric 3D parts; export STEP/STL/3MF |
+| [PdfCraft 0.23.2](https://github.com/storytold/pdfcraft/releases/tag/v0.23.2) | [`pdfcraft-documents`](skills/pdfcraft-documents) | Edit, redact, fill, sign, OCR and make existing PDFs accessible |
+| [PhotoCraft 0.24.6](https://github.com/storytold/photocraft/releases/tag/v0.24.6) | [`photocraft-images`](skills/photocraft-images) | Retouch and composite raster images with layers, masks and filters |
+| [VectorCraft 0.25.3](https://github.com/storytold/vectorcraft/releases/tag/v0.25.3) | [`vectorcraft-illustration`](skills/vectorcraft-illustration) | Draw logos, icons and illustrations; export SVG/PDF/PNG |
+| [SolidCraft 0.66.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.66.0) | [`solidcraft-cad`](skills/solidcraft-cad) | Model parametric 3D parts; export STEP/STL/3MF |
 | [CadCraft 0.21.0](https://github.com/storytold/cadcraft/releases/tag/v0.21.0) | [`cadcraft-drawings`](skills/cadcraft-drawings) | Draft dimensioned 2D technical drawings; DXF/DWG; plot to PDF |
 | [DesignCraft 0.22.0](https://github.com/storytold/designcraft/releases/tag/v0.22.0) | [`designcraft-layout`](skills/designcraft-layout) | Lay out magazines, books and brochures; print-ready PDF/X |
 | [EffectCraft 0.26.0](https://github.com/storytold/effectcraft/releases/tag/v0.26.0) | [`effectcraft-motion`](skills/effectcraft-motion) | Build motion graphics, titles and composites; render MP4/ProRes/GIF |
 | [AniCraft 0.3.0](https://github.com/storytold/anicraft/releases/tag/v0.3.0) | [`anicraft-animation`](skills/anicraft-animation) | Animate 2D vector artwork on a timeline with symbols and tweens |
-| [FilmCraft 0.21.0](https://github.com/storytold/filmcraft/releases/tag/v0.21.0) | [`filmcraft-video`](skills/filmcraft-video) | Cut, grade and mix video; export video and EDL/XML/AAF/OTIO |
-| [LightCraft 0.22.0](https://github.com/storytold/lightcraft/releases/tag/v0.22.0) | [`lightcraft-photos`](skills/lightcraft-photos) | Cull and organise photo libraries; develop raw files non-destructively |
-| [MaterialCraft 0.4.1](https://github.com/storytold/materialcraft/releases/tag/v0.4.1) | [`materialcraft-materials`](skills/materialcraft-materials) | Build procedural materials as node graphs and export texture maps |
-| [TextureCraft 0.6.1](https://github.com/storytold/texturecraft/releases/tag/v0.6.1) | [`texturecraft-painting`](skills/texturecraft-painting) | Paint and bake textures for a UV-mapped mesh |
+| [FilmCraft 0.21.1](https://github.com/storytold/filmcraft/releases/tag/v0.21.1) | [`filmcraft-video`](skills/filmcraft-video) | Cut, grade and mix video; export video and EDL/XML/AAF/OTIO |
+| [LightCraft 0.23.0](https://github.com/storytold/lightcraft/releases/tag/v0.23.0) | [`lightcraft-photos`](skills/lightcraft-photos) | Cull and organise photo libraries; develop raw files non-destructively |
+| [MaterialCraft 0.5.0](https://github.com/storytold/materialcraft/releases/tag/v0.5.0) | [`materialcraft-materials`](skills/materialcraft-materials) | Build procedural materials as node graphs and export texture maps |
+| [TextureCraft 0.7.3](https://github.com/storytold/texturecraft/releases/tag/v0.7.3) | [`texturecraft-painting`](skills/texturecraft-painting) | Paint and bake textures for a UV-mapped mesh |
 | [SoundCraft 0.21.0](https://github.com/storytold/soundcraft/releases/tag/v0.21.0) | [`soundcraft-audio`](skills/soundcraft-audio) | Edit, mix and master audio and MIDI to a loudness target |
 | [SoundCraft 0.21.0](https://github.com/storytold/soundcraft/releases/tag/v0.21.0) | [`soundcraft-tts`](skills/soundcraft-tts) | Text to speech (local Kokoro/Piper or ElevenLabs, Google, Polly), mastered in SoundCraft; needs `soundcraft-audio` |
 | All apps | [`artcraft-router`](skills/artcraft-router) | Pick which skill(s) to load for multi-app or ambiguous requests, and load only those |
+| WordCraft, VectorCraft, FigCraft, DeckCraft | [`artcraft-documentation`](skills/artcraft-documentation) | Produce documentation sets (as-built, runbooks, risks, open questions, architecture from code) with diagrams and tables, built in ArtCraft |
 
 Each skill's `description` also states which sibling skill owns neighbouring jobs (for example UI mockups belong
 to `figcraft-design`, not `vectorcraft-illustration`), so the agent routes work to the right app.
@@ -48,12 +49,16 @@ Tested on Linux (Fedora); binary paths may differ on other systems.
 1. **Install the apps you want to use.** The [ArtCraft Launcher](https://getartcraft.com) lists installed
    and available versions, including [SolidCraft's independent releases](https://github.com/tangency-labs/solidcraft/releases).
 2. **Choose one MCP connection.** If the launcher already provides an `ArtCraft` entry, use it; the agent
-   does not need a registration for each app. In [Launcher 0.20.7](https://github.com/storytold/craft-launcher/releases/tag/v0.20.7),
-   **Settings → AI agents** lets you enable access and add the entry to a supported client. If the panel is
-   hidden, check **Settings → Experimental features → AI agents (MCP)**. The agent should not change this
-   setting for you.
+   does not need a registration for each app. In [Launcher 0.21.0](https://github.com/storytold/craft-launcher/releases/tag/v0.21.0),
+   **Settings → AI agents** (*Let AI agents use Craft apps*) lets you enable access and add the entry to a
+   supported client; the category is shown by default since this release
+   ([#1804](https://github.com/storytold/craft-launcher/pull/1804)). If it is missing, the `AI-MCP` flag was
+   turned off explicitly (`AI-MCP = false` in the launcher's `flags.toml`, or `CRAFT_FLAGS=-AI-MCP`). While
+   access is on, apps such as WordCraft, VectorCraft and LightCraft connect their `mcp` server to the open
+   window (WordCraft and VectorCraft deprecate their old `--connect` option). The agent should not change
+   this setting for you.
 
-   With the [launcher gateway](https://github.com/storytold/craft-ai-integrations/blob/0d76ea02a06299a5a6eee1993863fbcafe9c2cc3/docs/CRAFT-AI-MCP.md),
+   With the [launcher gateway](https://github.com/storytold/craft-ai-integrations/blob/d94a3593adcff504eaaad9e5aee4c84fd2f07a72/docs/CRAFT-AI-MCP.md),
    `craft_list_apps` lists available apps without starting them. Use `craft_find_tools` with the app ID,
    `craft_describe_tool` for its input schema, then `craft_call_tool` with the app, tool and arguments.
 
@@ -71,7 +76,7 @@ Tested on Linux (Fedora); binary paths may differ on other systems.
 
    - FigCraft also accepts `--headless` and separate read/write roots. Without `--headless`, the launcher's
      AI agents setting can direct it to a live window; inspect the session before editing.
-   - [PhotoCraft 0.23.1](https://github.com/storytold/photocraft/blob/v0.23.1/docs/mcp.md) accepts ordered,
+   - [PhotoCraft 0.24.6](https://github.com/storytold/photocraft/blob/v0.24.6/docs/mcp.md) accepts ordered,
      repeatable **read** roots but only one **write** root. In explicit bridge mode configure roots on the
      desktop app, not the bridge client.
    - SolidCraft uses `--allow-path`, not the ArtCraft root flags. Never broaden permissions just to get an

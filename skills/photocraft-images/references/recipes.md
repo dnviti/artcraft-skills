@@ -51,7 +51,7 @@ for grain.
 2. For each target: `image.duplicate {mergedOnly:true}` (a flat copy that becomes the active document, so
    the sharpen has a pixel layer; without it the copy keeps every layer) -> `image.crop {x,y,width,height,targetWidth,targetHeight}` (aspect
    crop plus resize in one step) -> `filter.sharpen.unsharpMask {amount:40,radius:0.6}` -> `doc_save
-   {path:"hero-1600w.webp",quality:82}` / `.jpg quality 85` / `.png` (the folder must exist; then `doc_close` the copy). Verified on rc.2.
+   {path:"hero-1600w.webp",quality:82}` / `.jpg quality 85` / `.png` (the folder must exist; then `doc_close` the copy). Written on the rc.2 build; not re-run on 0.24.6.
 3. Typical sizes: 1080x1350 (portrait post), 1080x1080, 1200x630 (link preview), 1920x1080 (hero), 512/192
    (icons, PNG). Report the files with sizes.
 4. Only after the user accepted the look (Show and approve).
