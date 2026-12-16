@@ -4,7 +4,7 @@ description: "Choose the right ArtCraft skill(s) for a creative request that spa
 license: MIT
 metadata:
   author: dnviti
-  version: "1.0.0" # x-release-please-version
+  version: "1.1.0" # x-release-please-version
 ---
 
 # ArtCraft router
