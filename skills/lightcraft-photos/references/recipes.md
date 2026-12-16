@@ -1,6 +1,6 @@
 # LightCraft recipes
 
-`run_command`/`command_batch` steps are `{id, params}`; the same ids work in `lightcraft-cli run ID key=value`.
+`command_run`/`command_batch` steps are `{id, params}`; the same ids work in `lightcraft-cli run ID key=value`.
 Work in a persistent library (`--library DIR`) when the result must last. Verify with `render_preview` after each block.
 
 ## 1. Cull a shoot (first pass)

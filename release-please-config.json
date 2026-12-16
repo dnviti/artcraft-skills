@@ -52,6 +52,10 @@
         },
         {
           "type": "generic",
+          "path": "skills/artcraft-documentation/SKILL.md"
+        },
+        {
+          "type": "generic",
           "path": "skills/artcraft-router/SKILL.md"
         },
         {

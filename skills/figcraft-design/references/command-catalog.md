@@ -1,7 +1,7 @@
 # FigCraft command catalog (curated)
 
-Command ids and params below were read from `list_commands` on `figcraft` v0.19.0 (headless `figcraft-cli mcp`,
-670 commands; the October 2026 baseline was older). The server is the source of truth: if a call fails with
+Command ids and params below were read from `list_commands` on `figcraft` v0.21.0 (headless `figcraft-cli mcp`,
+809 commands; v0.19.0 had 670). The server is the source of truth: if a call fails with
 "invalid parameters", run `list_commands {filter:"<id>"}` and follow its param doc. `*` = undoable. Run with
 `run_command {command, params}` or as steps of `batch`.
 
@@ -36,9 +36,12 @@ Command ids and params below were read from `list_commands` on `figcraft` v0.19.
 | `compare_design {image, id?, density?, tolerance?}` | Compare a capture of the built page with a frame; layers that differ, largest first. |
 | `component_mappings {ids?, unmapped?, root?}` / `sync_mappings {direction: import\|export, path?}` | Code components mapped to design components; load or write `figcraft.connect.json`. |
 | `select {ids}`, `undo`, `redo` | Selection and history. |
-| `open_file {path, variables?, reload?}` / `save_file {path?}` | `.figcraft`, `.fig`/`.jam` (best effort), `.sketch`, `.svg`, images, REST JSON; a file already open returns its `index`. |
+| `open_file {path, variables?, reload?}` / `save_file {path?, overwrite?}` | `.figcraft`, `.fig`/`.jam` (best effort), `.sketch`, `.svg`, images, REST JSON; a file already open returns its `index`. `save_file` is refused when another app or `figcraft-cli` changed the file since it was opened (verified on 0.21.0); `overwrite: true` replaces those changes. |
 | `type_text {text, id?}` | Replace a text layer's contents (also inside instances = override). |
 | `pointer`, `key`, `inspect_ui`, `wait_for_changes {after?, timeoutMs?}` | Gestures, shortcuts, app/tool state, comment events (attached sessions; headless returns at once). |
+| `mermaid_to_board {source, ...}` | New in 0.21.0 (verified). Builds a flowchart (`TD`/`TB`/`BT`/`LR`/`RL`) on a board (`file.newBoard`) as one undo step; returns `{ids, connectors, nodes: {label: id}, direction}`. Other diagram kinds are refused (documented, not run). |
+| `design_documents {}` | New in 0.21.0 (verified: `{documents: []}` with no design-language document layer). Lists design-language documents an agent can read. |
+| `agent_folders {}` | New in 0.21.0 (verified). Returns `read_folder`, `write_folder` and the `roots` the session may use. |
 
 ## Pages and frames
 
@@ -193,7 +196,8 @@ Commands:
 - `inspect.code {id?, language? css|html|react|leptos|vue|tailwind|swiftui|compose|arkui|flutter|uno|raw,
   unit? px|rem, rootFontSize?, mobile?}` → `{code, language, connected}` (default `css`; `raw` is a component's
   code connect template as written). React output = TSX + a CSS file with token vars and `data-*` variant
-  rules; `tailwind` = React with Tailwind v4 utilities (verified on v0.19.0; check older builds).
+  rules; `tailwind` = React with Tailwind v4 utilities (verified on v0.19.0; check older builds). `react` re-checked
+  on 0.21.0.
 - `inspect.componentCode {id?, language?}` → props, definition, usage, `connected`.
 - `inspect.properties {id?, colorFormat?}` → layout, auto layout, typography, fills, strokes,
   effects with style and variable names.
@@ -216,7 +220,10 @@ Commands:
 - `file.exportLayers {ids?, assets?, dir?}`: every layer once per export setting, or with
   `assets: true` the Inspect assets (icons SVG, images PNG). Without `dir`, base64 data.
 - `file.export {ids?, format?, scale?|size?, path?}`, `file.exportSvg`, `file.exportFramesPdf`.
-- `file.save {path?}`, `file.saveAs {path}` (`.figcraft`; `.fig` is experimental).
+- `file.save {path?, overwrite?}` (refused after an outside change to the file, see gotchas; verified on 0.21.0),
+  `file.saveAs {path | data: true}` (no extension adds `.figcraft`; `data: true` returns base64 `data` and `name`
+  for a download, documented in `list_commands`, not run). `.fig` is experimental.
+- `file.newBoard {}` → a new board page (verified: `{index, kind: "board"}`).
 
 ## Templates
 

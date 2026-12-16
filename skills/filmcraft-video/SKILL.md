@@ -9,8 +9,8 @@ metadata:
 
 # FilmCraft video editing
 
-FilmCraft is an open-source, Premiere Pro-class NLE (alpha; this skill is verified against v0.21.0, release notes at
-github.com/storytold/filmcraft/releases/tag/v0.21.0 and the installed `filmcraft-cli` 0.21.0 from the RPM): bins,
+FilmCraft is an open-source, Premiere Pro-class NLE (alpha; this skill is verified against v0.21.1, release notes at
+github.com/storytold/filmcraft/releases/tag/v0.21.1 (a hotfix on v0.21.0) and the installed `filmcraft-cli` 0.21.1 from the RPM): bins,
 sequences with video/audio/caption tracks, source monitor, ripple/roll/slip/slide trims, transitions, 131 video
 effects, Lumetri-style colour (the app now labels it "Color Grading", command and effect ids stay `lumetri.*` /
 `lumetri`) with LUTs and scopes, audio mixer with Essential Sound, titles/graphics, captions, transcript editing,
@@ -33,9 +33,10 @@ did not edit it. The user's references, brand film or broadcast spec win.
 
 ## 0. Ground rules for the tools
 
-MCP tools (16 in `tools/list` of 0.21.0): `command_list`, `command_run`, `command_batch`, `doc_inspect`, `project_inspect`,
-`sequence_inspect`, `media_import`, `render_frame` / `render_preview` (same PNG), and bridge-only `ui_elements`, `ui_click`,
-`ui_drag`, `ui_key`, `ui_type`, `ui_screenshot`, `ui_inspect`, `ui_control`. They are deferred: load schemas
+MCP tools (17 in `tools/list` of 0.21.1): `command_list`, `command_run`, `command_batch`, `doc_inspect`, `project_inspect`,
+`sequence_inspect`, `media_import`, `render_frame` / `render_preview` (same PNG), and `ui_elements`, `ui_click`,
+`ui_drag`, `ui_key`, `ui_type`, `ui_screenshot`, `ui_inspect`, `ui_control`. Headless they are listed but return an error
+until a live app is attached with `--bridge` ("this tool drives the live app"). They are deferred: load schemas
 with ToolSearch (`+filmcraft`, max_results 20) first. The registered server is headless (no window).
 
 - **Only the ArtCraft aggregate server is exposed** (`craft_list_apps`, `craft_find_tools {app,query}`,
@@ -68,7 +69,7 @@ with ToolSearch (`+filmcraft`, max_results 20) first. The registered server is h
 
 ## 1. File access
 
-`filmcraft-cli --help` lists no automation-root flags for `mcp` (0.21.0), and earlier probes found file access
+`filmcraft-cli --help` lists no automation-root flags for `mcp` (0.21.1), and earlier probes found file access
 unrestricted (import, save, export, render to any absolute path; the 0.21.0 re-check used a scratch folder only).
 Always use absolute paths. Relative paths in the CLI resolve against the working directory. Put scratch/previews
 in a temp dir, deliverables where the user said. Never write over source media. If a path is refused (OS
@@ -76,6 +77,10 @@ permissions, or a permission/sandbox grant of the MCP client), that is the user'
 folder and tell the user once. Do not switch to `filmcraft-cli` or another interface only to get around a
 refused grant. Media paths are stored relative to the project file (0.21.0: `"path":"a.mov"` in a saved
 `.fcproj`, schema 19); [INFERENCE] a project folder moved together with its media should keep its links.
+Since 0.21.1 a project also saves each media file's absolute location (`project.saved_media_paths`) and opens from it when
+the relative path finds nothing (a template copied away from its media). Settings ▸ Media ▸ Find media (preference
+`media.findMedia`, live-checked: choices `relativeFirst`, the default, or `savedLocationFirst`) sets which is tried first.
+The copy-away fallback is from the v0.21.1 release notes and `docs/project-files.md`, documented, not run here.
 Standalone CLI route (only when the user asked for shell work): every `filmcraft-cli` call is a complete pipeline on a project:
 ```bash
 filmcraft-cli --project /abs/x.fcproj inspect sequence --compact
@@ -223,7 +228,7 @@ After each block:
 ## 6. Save
 
 `file.save`, `file.saveAs {path}`, `file.saveCopy {path}`; `file.open {path}`. Descriptive names (`promo-cut-v2.fcproj`).
-The project references media by path, stored relative to the project file in 0.21.0: keep sources in place (or `file.exportSelectionProject`, `media.relink` if moved). The headless
+The project references media by path, stored relative to the project file (and, since 0.21.1, also at its saved absolute location): keep sources in place (or `file.exportSelectionProject`, `media.relink` if moved). The headless
 session is lost when the server stops: save before finishing.
 
 ## 7. Export (after acceptance)

@@ -1,6 +1,6 @@
 # FigCraft gotchas
 
-Observed on `figcraft` v0.19.0 (headless) or documented in FigCraft's `docs/mcp.md` at that tag.
+Observed on `figcraft` v0.19.0 and v0.21.0 (headless) or documented in FigCraft's `docs/mcp.md` at those tags.
 
 ## Coordinates and layout
 - `x`/`y` are relative to the **parent frame**; groups have no coordinate space (a layer in a group
@@ -35,7 +35,7 @@ Observed on `figcraft` v0.19.0 (headless) or documented in FigCraft's `docs/mcp.
 - Any explicit edit to a bound field (fill, size, font size…) **detaches** the variable; editing a
   styled property unlinks the style. Re-bind or edit the token instead.
 - In one call a style link wins over raw values it sets; apply deviations in a later call.
-- `variable.export` formats on v0.19.0: `json`, `css`, `tailwind`; older builds rejected `tailwind`.
+- `variable.export` formats (0.21.0 `list_commands`): `json`, `css`, `tailwind`; older builds rejected `tailwind`.
 - Variable ids look like `"VariableID:1"`, collections `"VariableCollectionId:1"`; names also work
   in most params.
 - `variable.setMode {mode:null}` returns a frame to Auto (inherits from parent/default mode).
@@ -57,7 +57,7 @@ Observed on `figcraft` v0.19.0 (headless) or documented in FigCraft's `docs/mcp.
   blur on big pages. Target ids and raise `scale`.
 - `screenshot {window:true}` only works attached to a visible app window.
 - `inspect.code` languages on v0.19.0: css, html, react, leptos, vue, tailwind, swiftui, compose, arkui,
-  flutter, uno, raw (older builds: css, html, react, leptos, swiftui, compose).
+  flutter, uno, raw (older builds: css, html, react, leptos, swiftui, compose). `react` re-checked on 0.21.0.
 - File paths for `export`, `save_file`, `image.place`, `variable.export {path}` are confined to the read/write
   roots the session has; once roots are set a relative path is refused (resolved from the server's working
   folder), so pass absolute paths inside them. A refusal is the user's boundary, not something to route
@@ -65,6 +65,18 @@ Observed on `figcraft` v0.19.0 (headless) or documented in FigCraft's `docs/mcp.
 - A batch step that fails names its error and (default) rolls back the whole batch; `onError:"continue"`
   keeps the rest. `file.exportLayers` is unavailable ("no export settings") until a layer has export settings
   or assets.
+
+## Files on disk (0.21.0)
+- A save is refused when another app or `figcraft-cli` changed the file since it was opened or last saved
+  (verified: `isError`, "the file changed on disk since it was opened or saved here"). Passing the same
+  `path` in the call was also refused, although FigCraft's 0.21.0 notes say an explicit path skips the check.
+  Revert to saved (reopen) to load the outside changes, or save a new copy. `file.save {overwrite:true}`
+  replaces the outside changes (verified: the save then succeeded). Get the user's agreement first.
+- Desktop windows reload files modified through `figcraft-cli` MCP (0.21.0 notes; documented, not run here).
+- Mermaid: `mermaid_to_board` only builds flowcharts (`TD`/`TB`/`BT`/`LR`/`RL`) onto a board (`file.newBoard`),
+  as one undo step, and returns a node-label→id map (verified). Other diagram kinds are refused by the schema
+  (documented, not run).
+- `export --layout flutter` writes one PNG per frame plus `2.0x/` and `3.0x/` folders (verified: 4 frames → 12 files).
 
 ## Session hygiene
 - The headless server starts with one untitled document; it isn't saved unless you call

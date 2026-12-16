@@ -25,8 +25,9 @@ The user's brand or explicit direction overrides all of this.
 - Command ids and params by area: `references/command-catalog.md`
 - Recipes (logo, icon set, badge, pattern, trace, print card): `references/recipes.md`
 
-Verified against **VectorCraft v0.25.1** (stable release; the installed RPM is that version, `docs/mcp.md` at
-tag `v0.25.1`, the release's `vectorcraft-cli mcp --headless` session: 33 tools, 1641 commands). The tool
+Verified against **VectorCraft v0.25.3** (stable release; the installed `vectorcraft-cli` is that version,
+`docs/mcp.md` at tag `v0.25.3`; a headless `vectorcraft-cli mcp` session lists 34 tools, and
+`vectorcraft-cli commands` prints 1686 commands, 540 of them desktop-only `ui:true`). The tool
 schemas and `command_list` of the running server win over this text.
 
 ## 0. Ground rules for the tools
@@ -34,7 +35,8 @@ schemas and `command_list` of the running server win over this text.
 MCP tools: `draw_shape`, `draw_path`, `add_text`, `set_paint`, `transform`, `pathfinder`,
 `apply_effect`, `create_graph`, `text_wrap`, `doc_inspect` (= `inspect_document`), `render_preview`
 (= `screenshot` for artboards), `export`, `save_file`, `open_file`, `command_run` (= `run_command`),
-`command_batch`, `command_list` (= `list_commands`), `undo`, `redo`; desktop-only `ui_inspect` (= `inspect_ui`),
+`command_batch`, `command_list` (= `list_commands`), `agent_folders` (the session's read and write folders),
+`undo`, `redo`; desktop-only `ui_inspect` (= `inspect_ui`),
 `ui_screenshot`, `open_panel`, `invoke_menu`, `select_tool`, `pointer_gesture`, `press_key`, `type_text`,
 `answer_dialog`. They are deferred: load schemas with ToolSearch (`+vectorcraft`, max_results 40) first.
 The aliases differ in shape: `command_run {id,params}` but `run_command {command,params}`; `command_list`
@@ -74,17 +76,24 @@ yourself. The gateway's four tool schemas are from `craft-ai-mcp` 0.1.0; a Vecto
   Always pass `fill` and `stroke` explicitly (`stroke:"none"` for filled shapes).
 - **Colours**: `"#rrggbb"`, `[r,g,b]` 0..1, `{c,m,y,k}`, `{gray}`, `{swatch:"name"}`, or gradient
   `{gradient:{kind:"linear|radial|freeform",angle,stops:[{offset,color,opacity}]}}`.
-- Headless = no window; `render_preview` shows the artboard. Desktop-only tools error in headless
-  ("needs the desktop app: run `vectorcraft --control 7979` and start the server with `--connect`"), as do
-  `ui:true` commands such as `view.zoomIn`.
-- **File access**: `vectorcraft-cli mcp` tries a running app at `127.0.0.1:7979` first and falls back to a
-  headless session. Headless with no root flags is unconfined (verified: save/export to any writable path).
-  `--automation-read-root DIR`/`--automation-write-root DIR` (both repeatable here; unlike PhotoCraft's single
-  write root) confine the session, and a kind left out grants none of it. Then paths must be **absolute and
-  inside a root**: a relative path is resolved from the server's working folder and refused
-  (`automation path rejected: outside the write root <root>: <path>`). That refusal is the user's boundary:
-  do not retry the same path and do not reach the files through another interface; use a folder inside
-  the grant, or tell the user which root to add (the client must restart to pick it up). A running app enforces its own roots.
+- Headless = no window; `render_preview` shows the artboard. Desktop-only tools error without the window
+  (`ui_inspect needs the open VectorCraft window: open VectorCraft with AI agents on (ArtCraft Launcher › Settings › AI agents) and run `vectorcraft-cli mcp` without --headless`), as do `ui:true` commands
+  such as `view.zoomIn` (the error names the command).
+- **File access**: `vectorcraft-cli mcp` sends every call to the open VectorCraft window when AI agents may
+  use it (ArtCraft Launcher › Settings › AI agents), found through its connection file (no port or token to
+  set). Otherwise, or with `--headless`, the call runs in a session without a window; with agents allowed but
+  the app closed, `--when-closed launch|headless|error` (default from Preferences › AI Integrations) decides.
+  `agent_folders` returns the session's `read_folder`/`write_folder` (usually `Documents/ArtCraft/Agents/VectorCraft`)
+  and `unrestricted`. Headless with no root flags is unconfined (verified: `agent_folders` returns
+  `unrestricted:true`; save/export to any writable path). `--automation-read-root DIR`/`--automation-write-root DIR`
+  (both repeatable here; unlike PhotoCraft's single write root) confine the session, and a kind left out grants
+  none of it. Then paths must be **absolute and inside a root**: a relative path is resolved from the server's
+  working folder and refused, and a path outside the read root is refused with
+  `open_file: automation path rejected: outside the read root <root>: <path>` (the write-side message says
+  `write root`). That refusal is the user's boundary: do not retry the same path and do not reach the files
+  through another interface; use a folder inside the grant, or tell the user which root to add (the client
+  must restart to pick it up). A running app enforces its own roots (`vectorcraft --control PORT --automation-read-root DIR`).
+  `--connect` is deprecated (removed in a later release): do not use it.
 
 ## 1. Workflow
 
@@ -235,8 +244,9 @@ After each major step:
   swatches: keep the `.vectorcraft` as the master).
 - **Export** (`export {path,format,artboard|range,scale,selection,outlineText,options}`): `svg` (artboard as
   viewBox; `outlineText:true` for portable text), `pdf`/`ai` (all artboards; `range:"1-3"`), `eps`, `dxf`,
-  `emf/wmf`, `hpgl`, `cmx`, `txt`, raster `png` (scale = pixels per point: `scale:2` doubles; transparent background),
-  `jpg`/`webp`/`gif`/`tiff`/`bmp`/`tga`/`psd`, `png8`. `selection:true` exports only the selection
+  `emf/wmf`, `hpgl`, `cmx`, `pict`, `dwg`, `txt`, raster `png` (scale = pixels per point: `scale:2` doubles; transparent background),
+  `jpg`/`webp`/`gif`/`tiff`/`bmp`/`tga`/`psd`, `png8`. `pict` writes type as outlines (warning: "type is written as
+  outlines: it can't be searched, selected or read aloud as text"); `dwg` exported without warnings (checked with `convert`). `selection:true` exports only the selection
   cropped to it. `range` on SVG writes one file per artboard (`<name>-Artboard-1.svg`, ...; the reply lists `files`).
   `run_command document.formats` lists each format's options (jpg quality, PNG
   settings, SVG decimals/styling). Multi-size: `file.exportForScreens {folder,artboards,formats,prefix}` where
@@ -249,7 +259,11 @@ After each major step:
   grant): `vectorcraft-cli convert IN OUT [--scale N] [--outline-text]`,
   `vectorcraft-cli run --in F --cmd ID --params JSON --export OUT` (steps are command ids only: `draw_shape`/
   `draw_path` are MCP tools, use `shape.rectangle`/`path.create` there; `--commands FILE|-` takes a JSON array
-  or JSON lines), `vectorcraft-cli info FILE`. Verified on 0.25.1 in a scratch directory.
+  or JSON lines), `vectorcraft-cli info FILE`, `vectorcraft-cli thumbnail [--size N] IN OUT` (PNG of the first artboard,
+  transparent background), `vectorcraft-cli commands` (catalogue as JSON). Verified on 0.25.3 in a scratch directory:
+  `convert` (SVG to `.vectorcraft`, `.png`, `.pct`, `.dwg`), `info`, `run --cmd document.formats --export`, `thumbnail`.
+  A figure that arrives as SVG from a script or another tool: `convert` it to `.vectorcraft` and keep that master
+  beside the exports (see `artcraft-documentation` section 8, "Native files and folders").
 
 ## 6. Show and approve (mandatory final phase)
 
@@ -259,12 +273,13 @@ the artwork until it is saved and the real app is opened on it.
 1. **Save** the master `.vectorcraft` (`save_file {path}`) into the project directory or the path the
    user named, with a descriptive name, never over the user's original unless they said so. Optionally
    also write an SVG/PNG preview beside it. Note the full absolute paths.
-2. **Open VectorCraft on that file, detached** (verified: `/usr/bin/vectorcraft`, `vectorcraft [files...]`):
+2. **Open VectorCraft on that file, detached** (binary `/usr/bin/vectorcraft` present on 0.25.3; `vectorcraft [files...]`
+   from 0.25.1, not launched in the 0.25.3 check):
    `setsid vectorcraft /abs/path/design.vectorcraft >/dev/null 2>&1 &`
    Native extensions: `.vectorcraft` and `.drawcraft` (MIME `application/x-vectorcraft`), templates
    `.vctemplate`; the app also opens SVG, PDF, AI/AIT, EPS, DXF, PNG, JPG and more
    (`setsid xdg-open file.vectorcraft ...` works too). Check `pgrep -x vectorcraft` first: if the user
-   already has the app open on this file or in a `--control` bridge session, do not launch another copy
+   already has the app open on this file, or agents already use the open window, do not launch another copy
    (use `file.open {path}`/tell them to reload). Do not leave instances you started running when the
    task ends without the user's wish to keep working.
 3. **Stop and ask.** Give the full path and ask the user to accept or describe changes. No final
@@ -299,5 +314,8 @@ the artwork until it is saved and the real app is opened on it.
   recipient needs plain paths.
 - Raster effects and Gaussian blur rasterize at export resolution: avoid them in scalable logos.
 - Text exported as live text needs the font on the recipient's machine; outline it.
+- A generic family in an SVG (`font-family:sans-serif`) is written in the fallback font, Source Sans 3, with a warning
+  (`fonts that aren't available were written in the fallback font`). Name an installed family (`Source Sans 3` verified)
+  and the warning goes away.
 - `export` without `path` returns base64 inline (large); always give a path.
 - Never leave test documents or files behind; ask before deleting anything the user made.

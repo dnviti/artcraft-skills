@@ -1,11 +1,9 @@
-# PhotoCraft command catalogue (v0.23.1: 1009 commands; 0.24.0-rc.2: 1018)
+# PhotoCraft command catalogue (v0.24.6: 1040 commands)
 
 Always confirm with `command_list {filter:"<text>"}` (the `params` doc is authoritative; notation
-`name:type=default`, `?` = optional). Families by id prefix (v0.23.1): layer (233), filter (124), type (99),
-edit (79), image (66), file (60), select (35), view (31), paint (28), path (27), actions (27), channel (22),
-brush (21), layerComp (14), history (14), tools (13), gradient (12), swatches (12), document (11), shape (10),
-pattern (10), style (7), count (7), slice (7), timeline (7), plus cloneSource, notes, plugin. rc.2 adds a few
-(image 67, file 61, paint 29, path 29, actions 31, swatches 13, document 12).
+`name:type=default`, `?` = optional). Per-family counts were not re-measured on v0.24.6; the v0.23.1 figures
+(layer 233, filter 124, type 99, edit 79, image 66, file 60, select 35, ...) are from an older build and only
+indicate relative size. Use `photocraft-cli commands` for the current list.
 
 ## Documents and files
 - MCP: `doc_new {width=1920,height=1080,mode:rgb|gray|cmyk|lab,depth:8|16|32,background:white|black|transparent|#hex,name}`
@@ -14,7 +12,7 @@ pattern (10), style (7), count (7), slice (7), timeline (7), plus cloneSource, n
   `doc_export` (same, always a conversion); `doc_export_layers {dir,format,prefix,visible_only}`;
   `doc_export_data_sets`/`doc_import_data_sets` (variable data); `doc_close {index?}`;
   `session_list`; `doc_select {index}`; `doc_inspect`; `render_preview {max_side<=2048}` (default 1024;
-  0 or more than 2048 is an error); rc.2 also `agent_folders`.
+  `0` is accepted; above 2048 is an error); `agent_folders` (exercised headless on 0.24.6).
 - Paths only under the granted automation roots (read roots repeatable and ordered; one write root; anything else is rejected: see SKILL.md section 1). `doc_save` needs the target folder to exist; `doc_export_layers` creates its folder and never overwrites.
 - Commands: `file.new`, `file.openAs`, `file.placeEmbedded {path,scale,fit,smartObject,center}`,
   `file.placeLinked`, `file.fileInfo`, `file.revert`, `file.close`, `file.export.quickExport {path}`,
@@ -51,7 +49,8 @@ Destructive twins: `image.adjustments.*` (also `shadowsHighlights {shadowAmount,
 
 ## Selections
 `select.all|deselect|inverse|reselect`, `select.rect {x,y,width,height,mode,ellipse,feather}`,
-`select.lasso`, `select.quick {points,size,mode}`, `select.subject {sampleAllLayers,mode}`,
+`select.lasso`, `select.quick {points,size,mode}`, `select.brush {points,size,hardness,opacity,mode}` (Selection Brush,
+exercised on 0.24.6), `select.subject {sampleAllLayers,mode}`,
 `select.sky {threshold,softness}`, `select.object {rect|point}`, `select.magicWand {x,y,tolerance,contiguous}`,
 `select.colorRange {select:sampledColors|reds|...|skinTones,color,fuzziness}`,
 `select.modify.border|smooth|expand|contract|feather {radius}`, `select.grow`, `select.similar`,
@@ -117,18 +116,21 @@ paths: `path.set`, `path.list`, `path.fill`, `path.stroke`, `path.toSelection`, 
 
 ## Bridge mode (live app)
 `ui_inspect`, `ui_screenshot`, `ui_pointer {events:[{kind,x,y}]}`, `ui_set {fields:{tool,zoom,fit,theme,...}}`,
-`ui_menu_invoke`, `control_call {method}` exist only against a live app: `photocraft-cli mcp --bridge
-127.0.0.1:PORT --control-token-file F` with `photocraft --control PORT` (the app enforces its own
-`--automation-read-root/--automation-write-root`; root flags on the bridge are refused). **[rc.2]** plain
-`photocraft-cli mcp` also reaches the open window when the launcher's agents switch is on (docs; not
-exercised). Headless they error "needs bridge mode". Not needed for the normal flow.
+`ui_menu_invoke`, `control_call {method}` are not in the headless `tools/list` (checked on 0.24.6); they exist only
+against a live app: `photocraft-cli mcp --bridge 127.0.0.1:PORT --control-token-file F` with `photocraft --control PORT`
+(the app enforces its own `--automation-read-root/--automation-write-root`; root flags on the bridge are refused). Plain
+`photocraft-cli mcp` may also reach the open window while ArtCraft Launcher › Settings › AI agents is on (suite flag
+`AI-MCP`, documented at v0.24.6, not run). Not needed for the normal flow.
 
-## Error messages seen (v0.23.1 and rc.2)
+## Error messages
+The texts below come from `docs/mcp.md` and earlier runs. On 0.24.6 these were re-checked: the write-root refusal,
+the ambient-command refusal, the preview-size error and the unknown-parameter error.
 - `automation filesystem access is not granted: read|write authority is absent` -> no root for that direction (or a session that predates the config).
 - `automation path rejected: absolute paths must be inside an automation read root: <path>` (read) / `... inside the automation root: <path>` (write) -> path outside the granted roots. A boundary: report it, do not bypass it.
 - `automation command ... uses ambient filesystem paths and is disabled; use capability-scoped document methods`.
 - `I/O: automation write <path> failed (NotFound)` -> the target folder does not exist; `... create export <name> failed (AlreadyExists)` -> `doc_export_layers` never overwrites.
 - `command ... is not available right now: filters need a pixel layer (active layer is a Shape layer)` / `... no selection`.
-- `automation preview side exceeds 2048 pixels` -> `render_preview max_side` 0 or above 2048.
+- `automation preview side exceeds 2048 pixels` -> `render_preview max_side` above 2048 (0 is accepted on 0.24.6).
+- `invalid value: integer -5, expected u32` -> `render_preview max_side` must be a non-negative integer.
 - `invalid parameters for layer.select: no layer named ...` -> read the name from `doc_inspect` (JPG "Background", PNG "Layer 0").
 - `unknown command` (CLI/batch) -> typo in id; `command_list {filter}`. `command_batch` steps use `id`; a `command` key is `-32602`.

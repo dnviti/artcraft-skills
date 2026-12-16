@@ -30,15 +30,17 @@ design system always wins over them.
   extended ban list, consistency audit, full review prompt): `references/distinctiveness.md`
 - Attribution: `references/sources.md`
 
-Verified against **FigCraft v0.19.0** (stable; the installed RPM is that version, `docs/mcp.md` and `docs/cli.md`
-at tag `v0.19.0`, a `figcraft-cli mcp --headless` session: 24 tools, 670 commands). The running server's
-`list_commands` and tool schemas win over this text; builds older than 0.19 lack some items below (marked).
+Verified against **FigCraft v0.21.0** (stable; the installed `figcraft-cli` is 0.21.0, checked in a
+`figcraft-cli mcp --headless` session with roots: 27 tools, 809 commands; `docs/mcp.md` at tag `v0.21.0`).
+The running server's `list_commands` and tool schemas win over this text; builds older than 0.21 lack some
+items below (marked).
 
 ## 0. Ground rules for the tools
 
-The MCP tools (24 in v0.19.0): `create_node`, `set_properties`, `get_node`, `inspect_document`,
+The MCP tools (27 in v0.21.0): `create_node`, `set_properties`, `get_node`, `inspect_document`,
 `design_context`, `screenshot`, `run_command`, `batch`, `list_commands`, `select`, `export`, `export_assets`,
-`compare_design`, `component_mappings`, `sync_mappings`, `open_file`, `save_file`, `undo`, `redo`, `pointer`,
+`compare_design`, `component_mappings`, `sync_mappings`, `mermaid_to_board`, `design_documents`, `agent_folders`,
+`open_file`, `save_file`, `undo`, `redo`, `pointer`,
 `key`, `type_text`, `inspect_ui`, `wait_for_changes`. They are deferred: load the schemas you need with
 ToolSearch (`select:mcp__figcraft__batch,mcp__figcraft__run_command,...`) before calling them. Tools that act
 on a document take an optional `document` (several can be open); `get_node`/`inspect_document` take `fields`
@@ -57,8 +59,8 @@ AI agents › Let AI agents use Craft apps; never flip it yourself. The gateway'
 - **Discover before guessing.** Every menu action is a command. Run `list_commands {filter}` with a
   narrow filter (`"variable."`, `"style."`, `"component."`, `"proto."`, `"inspect."`, `"export"`, `"design."`)
   and trust its param doc over memory or over the online docs: the installed server can be older
-  or newer than the repo docs (v0.19.0 has `inspect.code` `tailwind`/`vue`/`arkui`/`flutter`/`uno`; older
-  builds may not).
+  or newer than the repo docs (`inspect.code` languages and `variable.export` formats differ between builds;
+  see section 10 step 4).
 - **Coordinates**: page units (1 unit = 1 px), x right, **y down**. `x`/`y` are **relative to
   the parent frame** (groups don't count). `absoluteBounds` in inspect output is page space.
 - **Auto layout owns position**: inside an auto-layout frame, never set x/y; set `layout`
@@ -77,12 +79,16 @@ AI agents › Let AI agents use Craft apps; never flip it yourself. The gateway'
 - Commands act on `ids` when given, else on the selection; new layers become the selection.
 - Programmatic calls never open dialogs. A failing command leaves the document unchanged.
 - **Backends** (`figcraft-cli mcp`): with the ArtCraft Launcher's Settings › AI agents › Let AI agents use
-  Craft apps on (suite flag `AI-MCP`), plain `mcp` sends each call to the open FigCraft window (started when
-  closed); otherwise, or with `--headless`, it is a windowless session (screenshots render the document).
-  `--attach <port>` drives an app started with `figcraft --control <port>` (the user watches live; its own
-  roots apply). Window routing is documented, not exercised here. Headless needs **both**
-  `--automation-read-root` and `--automation-write-root` (repeatable; without them it exits 2, verified), and
-  with roots set commands do not reach the network (`collab.*` refused unless `--automation-allow-server`).
+  Craft apps on (suite flag `AI-MCP`), plain `mcp` sends each call to the open FigCraft window (when closed,
+  `--when-closed` or the app's setting decides: start it, serve headless, or fail). The window runs a call only
+  while its agent folders lie inside the roots and otherwise refuses it with an error (no fallback). Otherwise, or
+  with `--headless`, it is a windowless session (screenshots render the document).
+  `--attach <port>` (deprecated in 0.21.0) drives an app started with `figcraft --control <port>` (the user
+  watches live; its own roots apply). 0.21.0 `--when-closed <launch|headless|error>` sets what a call does when
+  no window is open (per `--help`; the window and agent routes were not exercised here). Headless needs **both**
+  `--automation-read-root` and `--automation-write-root` (repeatable; without them it exits 2, verified on 0.21.0),
+  and with roots set commands do not reach the network (`collab.*` refused unless `--automation-allow-server`,
+  repeatable).
 - **Paths** under roots must be absolute: a relative path is resolved from the server's working folder and
   refused (`automation path rejected: x is outside the folders that may be written: <root>`, verified).
   A refusal is the user's boundary: use a folder inside the grant, or tell the user which root to add and
@@ -363,7 +369,7 @@ After each major step:
 3. Fix with `set_properties` / `batch`; use `undo` for a bad batch (one step).
 4. At the end: screenshot every deliverable frame, both theme modes if themed, and report the frame
    ids, what was built and any known limitations.
-5. **Design review gate** (v0.19.0): `run_command design.audit {scope:"page"}` returns `score`, `counts` and
+5. **Design review gate** (since v0.19.0): `run_command design.audit {scope:"page"}` returns `score`, `counts` and
    `findings` (`rule`, `severity`, `node`, `fixable`); `design.fix {scope, dryRun:true}` previews and then
    repairs fixable findings as one undo step (content, naming and gradients are left alone);
    `design.assert {failOn, minScore}` errors when the gate fails; `design.configure {preset:
@@ -395,7 +401,8 @@ Every design ends here, after the verify loop (and after the prototype, if any).
 `figcraft-cli mcp` session has no window, so the user cannot see the design until you save it and
 open the real app on it.
 
-1. **Save** with `save_file {path}` (or `file.saveAs {path}`; no extension adds `.figcraft`) into
+1. **Save** with `save_file {path}` (or `file.saveAs {path}`; no extension adds `.figcraft`; a save over a file another app or `figcraft-cli` changed since
+it was opened is refused, see section 11) into
    the project directory, or the path the user named. Use a descriptive name (`login-screen.figcraft`)
    and an allowed write root. Note the full absolute path.
 2. **Open FigCraft on that file**, detached so it doesn't block:
@@ -425,7 +432,7 @@ Follow `references/design-to-code.md`. Summary:
 
 1. **Get the target**: frame/component id (ask, or find via `inspect_document`/`component.list`,
    or `inspect.readyForDev`).
-2. **Context** (v0.19.0): `design_context {ids}` reads the target in one call: each layer split into
+2. **Context** (since v0.19.0): `design_context {ids}` reads the target in one call: each layer split into
    `explicit` (designer-set), `derived` (layout-computed) and `unsupported` (no CSS equivalent) values, plus
    its variables, styles, components, fonts, assets and what the design leaves `missing`; instances connected to
    code come with their `code` (use it, never rebuild their layers). `truncated` means ask again for parts.
@@ -433,7 +440,7 @@ Follow `references/design-to-code.md`. Summary:
    `screenshot {ids:[id], scale:2}` as the visual source of truth.
 3. **Tokens**: `variable.export {format:"css"}` → CSS custom properties (default mode on `:root`,
    others on `[data-<collection>="<mode>"]`), or `{format:"tailwind"}` → a Tailwind v4 `@theme` stylesheet
-   (works in v0.19.0, verified); map them into the project's token system (Tailwind theme, CSS vars, TS
+   (verified on v0.19.0; `tailwind` is also in 0.21.0's `variable.export` list); map them into the project's token system (Tailwind theme, CSS vars, TS
    theme), reusing existing tokens when values match.
 4. **Generated code as a spec, not as final code**: `inspect.code {id, language:"react"}` (v0.19.0 also takes
    `css`, `html`, `vue`, `tailwind`, `leptos`, `swiftui`, `compose`, `arkui`, `flutter`, `uno`, `raw`; check
@@ -479,3 +486,6 @@ file's components and variables.
 - Exports/saves outside allowed roots fail (relative paths too, once roots are set): that is the user's
   boundary, not something to route around; `export` without `path` returns data inline.
 - Don't `save_file` unless the user wants the file saved or section 9 requires it; save where they say.
+- A save over a file that another app or `figcraft-cli` changed since it was opened is refused (verified on 0.21.0:
+  "the file changed on disk since it was opened or saved here"; the explicit `path` does not skip the check either).
+  Pass `overwrite:true` only when the user agrees to replace those changes (verified: saves then).
