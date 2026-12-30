@@ -31,7 +31,7 @@ takes command ids only). Always render a preview after each block. Coordinates i
 
 ## 3. Badge / emblem with text on a path
 Ellipse (`draw_shape`), `add_text {text:"SINCE 1994 - SMALL BATCH - ",path:<id>,mode:"onPath",size:20}`,
-inner ring via `object.path.offsetPath {offset:-24}`, centre mark, then align all to artboard; check
+inner ring via `select.set` on the ellipse + `object.path.offsetPath {offset:-24}`, centre mark, then align all to artboard; check
 orientation (`transform {reflect}` or `text.createInPath` start `at`).
 
 ## 4. Gradient background and soft shadow card
@@ -50,7 +50,7 @@ with `object.repeat.options`); `object.repeat.expand` before exporting for a cut
 
 ## 6. Trace a raster logo or sketch
 `file.place {path:"/abs/sketch.png"}` -> `imageTrace.presets` -> `imageTrace.makeAndExpand {preset:"Flat Logo"}`
-(or `params:{mode:"color",colors:4}`) -> clean: delete stray bits (`select.object.strayPoints`), `pathfinder unite`
+(flat-colour art only; otherwise `params:{mode:"color",colors:4}`) -> clean: delete stray bits (`select.object.strayPoints`), `pathfinder unite`
 same-colour shapes, reduce anchors by redrawing key curves as paths, set swatches. Compare with the source
 at 200 % zoom (render `max_side:2048`). Only trace art the user owns or may use.
 
@@ -70,6 +70,8 @@ visualisation guidance (colour, labels) follow the dataviz skill if available.
 vectorcraft-cli convert in.svg out.pdf
 vectorcraft-cli convert logo.vectorcraft logo@2x.png --scale 2
 vectorcraft-cli convert logo.vectorcraft logo.svg --outline-text --decimals 2
+vectorcraft-cli convert logo.vectorcraft favicon-64.png --width 64 --background white
+vectorcraft-cli convert set.vectorcraft icon3.png --artboard 2
 vectorcraft-cli run --in logo.vectorcraft --cmd object.transformEach --params '{"scaleH":50,"scaleV":50}' --export small.png
 vectorcraft-cli info file.ai
 ```

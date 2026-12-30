@@ -56,7 +56,7 @@ organise photo libraries and develop raw files in LightCraft.
 | Video with an animated title | `filmcraft-video` | `effectcraft-motion` when building the title |
 | Podcast from a script | `soundcraft-tts` + `soundcraft-audio` (needed at the import/master step) | `soundcraft-audio` also covers music beds, multi-track mix and edits beyond the TTS master |
 | Magazine with retouched photos | `designcraft-layout` | `photocraft-images` for pixel retouch, or `lightcraft-photos` for raw development |
-| Texture a model with a custom procedural surface | `texturecraft-painting` | `materialcraft-materials` for the graph. Pass the `.mcmat` published by MaterialCraft 0.5.0 (TextureCraft 0.7.3 loads it), or exported texture maps for older TextureCraft builds. Keep the graph for future edits. |
+| Texture a model with a custom procedural surface | `texturecraft-painting` | `materialcraft-materials` for the graph. Pass the `.mcmat` published by MaterialCraft 0.5.0 (TextureCraft 0.7.4 loads it), or exported texture maps for older TextureCraft builds. Keep the graph for future edits. |
 | Deck with custom charts | `deckcraft-presentations` (native charts) | `gridcraft-spreadsheets` only if a workbook is a deliverable or the data needs modelling |
 | Part plus drawing | `solidcraft-cad` | `cadcraft-drawings` when drafting the dimensioned 2D sheet (CadCraft redraws from the part's parameters) |
 | Report with data | `wordcraft-documents` | `gridcraft-spreadsheets` when the numbers need a workbook |

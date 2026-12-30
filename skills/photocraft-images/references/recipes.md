@@ -5,7 +5,7 @@ All snippets are `{id, params}` steps for `command_batch` (MCP) or `--cmd ID --p
 after each block. Work on a `.pcraft` copy, never the original.
 
 ## 1. Quick enhance a flat photo (non-destructive)
-1. `layer.select {name:"Background"}` (a JPG; a PNG's base is "Layer 0": read `doc_inspect`) so the base is active.
+1. `layer.select {name:"Background"}` (an opaque file; one with transparency has "Layer 0": read `doc_inspect`) so the base is active.
 2. `layer.newAdjustmentLayer.levels {inBlack:6,gamma:1.08,inWhite:246}`; rename "Levels"
 3. `layer.newAdjustmentLayer.vibrance {vibrance:25,saturation:-3}`; rename "Vibrance"
 4. `layer.newAdjustmentLayer.curves {points:[[0,0],[64,58],[192,200],[255,255]]}` for gentle S-curve.
@@ -18,7 +18,8 @@ Preview; compare with the original; back off anything that clips skin or sky.
   sampleAllLayers:true}`.
 - Larger: `paint.remove {strokes:[[[x,y],...]],closeLoops:true,newLayer:true}` (circle the object), or select
   with `select.lasso`/`select.quick`, expand by 6 px (`select.modify.expand {radius:6}`), then
-  `edit.contentAwareFill {output:"new"}`. Run long ones with `wait:false` and poll `jobs_list`.
+  `edit.contentAwareFill {output:"new"}`. Run long ones with `wait:false` and poll `jobs_list` until done
+  before the next edit (the document is locked meanwhile).
 - Check repeated textures, straight lines and edges in a zoomed preview.
 
 ## 3. Cut out a subject / replace background
@@ -51,7 +52,7 @@ for grain.
 2. For each target: `image.duplicate {mergedOnly:true}` (a flat copy that becomes the active document, so
    the sharpen has a pixel layer; without it the copy keeps every layer) -> `image.crop {x,y,width,height,targetWidth,targetHeight}` (aspect
    crop plus resize in one step) -> `filter.sharpen.unsharpMask {amount:40,radius:0.6}` -> `doc_save
-   {path:"hero-1600w.webp",quality:82}` / `.jpg quality 85` / `.png` (the folder must exist; then `doc_close` the copy). Written on the rc.2 build; not re-run on 0.24.6.
+   {path:"hero-1600w.webp",quality:82}` / `.jpg quality 85` / `.png` (the folder must exist; then `doc_close` the copy).
 3. Typical sizes: 1080x1350 (portrait post), 1080x1080, 1200x630 (link preview), 1920x1080 (hero), 512/192
    (icons, PNG). Report the files with sizes.
 4. Only after the user accepted the look (Show and approve).

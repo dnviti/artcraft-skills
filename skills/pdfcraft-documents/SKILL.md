@@ -14,15 +14,18 @@ digital signatures, OCR, accessibility checker, compare, PDF/A, optimiser). You 
 the `pdfcraft` MCP server (`pdfcraft-cli mcp`). This skill says **how to work safely, which tool
 does what, how to verify, and how to hand the file to the user**.
 
+**Reference release: PdfCraft 0.22.0.** Everything here describes that release; its MCP documentation is
+[`docs/mcp.md` at v0.22.0](https://github.com/storytold/pdfcraft/blob/v0.22.0/docs/mcp.md). Later releases behave
+differently in places: don't assume their tools or features.
+
 - Task map (tool per job, with params): `references/task-map.md`
 - Recipes (redaction, form, sign, OCR, compare, accessibility, merge/split, protect): `references/workflows.md`
 - Traps and fixes: `references/gotchas.md`
 
 ## 0. Ground rules for the tools
 
-Tool count depends on how the server starts (evidence: `tools/list` of the installed 0.22.0 and of the
-official v0.23.2 `pdfcraft-cli mcp`, run headless): the default lists **216 tools** (0.22.0; **217** in v0.23.2, which
-adds `bookmark_suggest`); `pdfcraft-cli mcp --compact` lists 17 (`doc_open`, `doc_info`, `doc_save`,
+Tool count depends on how the server starts: the default lists **216 tools**;
+`pdfcraft-cli mcp --compact` lists 17 (`doc_open`, `doc_info`, `doc_save`,
 `doc_close`, `page_render`, `text_extract`, `text_find`, `doc_combine`, `doc_split`, `edit_undo`,
 `command_list`, `command_run`, `command_batch`, `doc_inspect`, `render_preview`, `tool_search`, `tool_call`).
 Compact mode still runs every tool: `tool_search {query?, category?, name?}` (with `name` it returns the
@@ -31,7 +34,7 @@ Claude Code may defer the schemas: load them with ToolSearch before calling (`se
 mcp__pdfcraft__page_render,...`; a keyword query returns at most ~40 at a time, so select by name).
 The registry commands (`command_list {filter}` -> `command_run {id, params}`, `command_batch {steps}`) map
 onto the same tools (`doc.compare` = `doc_compare`), so prefer the named tools; an unfiltered `command_list`
-is ~68 KB (0.22.0), always pass `filter`. Unknown params are ignored with a warning: read `warnings`.
+is ~118 KB, always pass `filter`. Unknown params are ignored with a warning: read `warnings`.
 
 - **Only the ArtCraft launcher's aggregated server (`craft-ai-mcp`) exposed?** Then the pdfcraft tools are
   reached through `craft_list_apps {}`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and
@@ -53,10 +56,9 @@ is ~68 KB (0.22.0), always pass `filter`. Unknown params are ignored with a warn
 - Page ranges are arrays (`pages:[1,3,5]`); `doc_combine` takes range strings (`"1-3, 6"`).
 - Text edited or added: Western European (WinAnsi) in the standard fonts (helvetica/times/courier) is always
   safe. Beyond that, per the tool schemas: `page_add_text` also draws Arabic, Hebrew or Thai when the build has
-  those faces (exercised on 0.22.0: Hebrew accepted, Cyrillic and Chinese refused with "the standard fonts can't
-  draw ..."); on v0.23.2 Cyrillic is accepted (exercised headless; the render was not inspected) and Chinese is not re-tested.
+  those faces (Hebrew accepted; Cyrillic, Greek and Chinese refused with "the standard fonts can't draw ...").
   `text_edit` falls back to bundled faces (Japanese, and Inter for Latin/Greek/Cyrillic) when the
-  source font cannot show a character; `doc_create from:"text"` sets Cyrillic/Greek in Inter (exercised).
+  source font cannot show a character; `doc_create from:"text"` sets Cyrillic/Greek in Inter.
   Characters no face can draw are refused or, in form fields and Fill & Sign text, saved and drawn as `?`
   (read `warnings`).
 - `render_preview {doc, page, max_side}` (PNG, default 1024, max 4096) and `page_render {doc, page, dpi}`
@@ -162,8 +164,8 @@ State the acceptance checklist before mutating; report at phase boundaries.
   text may not match the original embedded font exactly: render and compare.
 - **Accessibility**: `accessibility_check` (32 rules in 7 categories) -> fix what can be fixed (`accessibility_fix`
   title/primary-language/tab-order; `accessibility_set_alt` for figures; `accessibility_autotag_*` only for
-  simple untagged text-only PDFs: it tags headings H1-H6 by size and weight, and from v0.23.1 marks text
-  repeating at the top/bottom of pages as running header/footer artifacts and lists it in `running_text`).
+  simple untagged text-only PDFs, with no images, annotations or form fields: it tags headings H1-H6 by size and
+  weight, and paragraphs).
   The checker never certifies compliance: report failed and manual rules honestly. Set the document Title
   (`doc_set_info`) and language.
 - **PDF/A**: `pdfa_verify` -> `pdfa_convert {level:"2b"|"3b"}` -> verify again; non-embedded fonts remain
@@ -235,9 +237,9 @@ so the user cannot see the result until you save it and open the real app on it.
 - Added text is limited to standard fonts/WinAnsi plus the faces named in section 0; anything else is refused or draws `?`.
 - Open docs stay in the session: close them and delete scratch files.
 
-## 9. Versions covered
+## 9. Version covered
 
-Checked against the installed **PdfCraft 0.22.0** (RPM; `tools/list`, schemas and the exercised runs marked
-"exercised") and the official **v0.23.2** release: tag notes, `docs/mcp.md` (identical to 0.22.0), `tools/list` and
-headless runs of its `pdfcraft-cli` (217 tools; the runs on v0.23.2 are marked "exercised on v0.23.2"). The v0.23.2
-GUI and web notes are documented, not run. Differences are listed in `references/gotchas.md`, "Release differences".
+Reference release: **PdfCraft 0.22.0** ([release](https://github.com/storytold/pdfcraft/releases/tag/v0.22.0),
+[`docs/mcp.md`](https://github.com/storytold/pdfcraft/blob/v0.22.0/docs/mcp.md)), checked with the installed RPM:
+`tools/list`, schemas and headless runs. The GUI was not driven. A few things 0.23.x does that 0.22.0 does not are
+listed at the end of `references/gotchas.md`.

@@ -1,11 +1,11 @@
-# VectorCraft command catalogue (v0.25.3: 1686 commands, 540 of them desktop-only `ui:true`)
+# VectorCraft command catalogue (v0.27.0: 1740 commands, 555 of them desktop-only `ui:true`)
 
 Confirm with `command_list {filter:"<text>", brief:true}` (also `menu:"Object > Path"`); read params by filtering
-on the exact id (commands with a schema also return `schema`/`inputSchema`). Largest families by prefix (0.25.3):
-object (166), ui (155), addon (112), window (107), view (91), file (88), select (86), type (72), text (48),
-document (41), path (37), edit (36), symbol (28), layer (27), perspective (26), swatch (24), paint (22),
-brush (21), plugin (20), artboard (19), library (18), graphicStyle (18); also guide,
-recolor, pattern, pdf, webExport, assets, css. Effect ids (`effect.list`) are not command ids.
+on the exact id (commands with a schema also return `schema`/`inputSchema`). Largest families by prefix (0.27.0):
+object (178), ui (163), addon (113), window (112), view (91), file (89), select (87), type (73), document (56),
+text (50), path (38), edit (36), symbol (28), layer (27), perspective (26), swatch (24), paint (22),
+brush (21), plugin (20), artboard (19), stroke, graphicStyle, library, align (18 each); also guide,
+recolor, pattern, pdf, webExport, assets, css, script, clipboard. Effect ids (`effect.list`) are not command ids.
 
 ## Documents and files
 - `file.new {preset?,name,width,height,units,orientation,artboards,artboardLayout:{layout,columns,spacing}}` -> `{index}`;
@@ -16,9 +16,13 @@ recolor, pattern, pdf, webExport, assets, css. Effect ids (`effect.list`) are no
   `document.formats` (formats, extensions, read/write, options); `file.place {path,link,page,crop}`;
   `file.package`; `file.info`; `document.info`; `document.setup {units,bleed,gridColors,...}`;
   `document.setUnits`; `file.documentColorMode {mode:"cmyk|rgb",convert}`; `file.list {path}`.
-- Readable: vectorcraft, drawcraft, svg, svgz, pdf, ai, ait, eps, ps, dxf, emf, wmf, psd, psb, png, jpg,
-  gif, webp, tiff, bmp, tga, afdesign/af/afpub. Writable: vectorcraft, vctemplate, svg, svgz, pdf, ai, eps,
-  dxf, emf, wmf, hpgl, cmx, png, png8, jpg, webp, gif, tiff, bmp, tga, psd, txt.
+- Readable (main ones; `vectorcraft-cli --help` lists all): vectorcraft, drawcraft, svg, svgz, pdf, ai, ait,
+  eps, ps, dxf, dwg, emf, wmf, cdr, cmx, pict, cgm, hpgl, psd, psb, png, jpg, gif, webp, tiff, bmp, tga, heic,
+  jxl, jp2, afdesign/af/afpub. Writable: vectorcraft, vctemplate, svg, svgz, pdf, ai, eps, dxf, dwg, emf, wmf,
+  hpgl, cmx, pict (`.pct`), png, png8, jpg, webp, gif, tiff, bmp, tga, psd, txt.
+- Fonts from artboards: `document.exportFont {format,family,sequence,pairs,path}`, `document.exportFontSpecimen`,
+  `document.setFontSettings`, `document.fontCoverage`, `document.suggestKerning`.
+- SVG code: `document.svgSource`, `document.editSvgSource`.
 - Inspect: `doc_inspect {depth,ids,kind,limit,offset}`, `document.find {name,kind,text,within,intersects,
   minWidth..}`, `document.node {id,summary,depth}`, `document.json` (whole model, big).
 
@@ -29,7 +33,8 @@ recolor, pattern, pdf, webExport, assets, css. Effect ids (`effect.list`) are no
 `path.close`, `path.setAnchors`, `path.moveAnchor|moveAnchors`, `path.setHandle`, `path.convertAnchor(s)`,
 `path.insertAnchor`, `path.removeAnchor(s)`, `path.deleteAnchors`, `path.reverse`, `path.join`, `path.average`,
 `path.split`, `path.cutAtAnchors`, `path.knife`, `path.lineCut|rectCut|mirrorCut`, `path.blob`, `path.freehand`,
-`path.curvature`, `path.eraseRegion`, `path.smoothRegion`, `path.setFillRule {nonzero|evenodd}`.
+`path.curvature`, `path.eraseRegion`, `path.smoothRegion`, `path.setFillRule {nonzero|evenodd}`,
+`connector.create {start,end,route,arrow}`, `addon.pathtools.centerline {tolerance,keepOriginal,ids}`.
 Convert: `object.expandShape`, `object.expand {object,fill,stroke,gradient}`, `object.path.outlineStroke`,
 `object.path.offsetPath {offset,joins,miterLimit}`, `type.createOutlines`.
 
@@ -38,8 +43,8 @@ Convert: `object.expandShape`, `object.expand {object,fill,stroke,gradient}`, `o
 `shapeBuilder.merge|regions`, `object.compoundPath.make|release`, `object.clippingMask.make|release|editContents`,
 `object.group|ungroup`, `object.arrange.bringToFront|bringForward|sendBackward|sendToBack`,
 `object.lock|unlockAll|hide`, `object.setProps {ids,name,visible,locked,opacity,blend,data}`,
-`object.blend.make|release|expand|options`, `object.repeat.radial|grid|mirror|release|expand`,
-`object.envelope.expand`, `object.cropImage|maskImage`, `livePaint.*`.
+`object.blend.make|release|expand|options`, `object.repeat.radial|grid|mirror|options|release|expand`,
+`object.repeater.make|options|info|sources|editSources`, `object.envelope.expand`, `object.cropImage|maskImage`, `livePaint.*`.
 Selection: `select.set {ids}`, `select.add|toggle|none|all|inverse|key`, `select.same.fillColor|strokeColor|
 strokeWeight|appearance|shapeType|fontFamily`, `select.object.openPaths|strayPoints|textObjects|clippingMasks`,
 `select.save|recall`, `select.magicWand`.
@@ -70,7 +75,7 @@ rotate, convertToShape.rectangle|roundedRectangle|ellipse, adjust.*, artistic.*,
 brushStrokes.*, pixelate.*, cropMarks, rasterize.
 
 ## Type
-`text.create {x,y,text,size,font,style,color,justify,area:{width,height,fit},rotation,vertical}`,
+`text.create {x,y,text,size,font,style,color,justify,area:{width,height,fit:none|autoHeight|shrinkText},rotation,vertical}`,
 `text.createInPath {path,mode:area|onPath,at}`, `text.setText`, `text.setStyle {ids,font,style,size,leading,
 tracking,justify,fill,features}`, `text.setRangeStyle`, `text.getRange`, `text.areaOptions|reshapeArea`,
 `text.fitHeadline`, `text.thread.*`, `text.tabs.*`, `text.fontList`, `text.fonts {selectionOnly}`,
@@ -94,16 +99,20 @@ flatten`, `layer.template`, `layer.lockOthers|hideOthers|showAll|unlockAll`, `la
 `select_tool {tool: selection|directSelection|pen|rectangle|ellipse|...}`, `pointer_gesture`, `press_key`
 (headless it runs the command bound to the shortcut), `type_text`, `answer_dialog`, and every command listed with
 `ui:true` (`view.*`, `window.*`, `file.newDialog`, ...). Headless alternative for everything is a command.
-Attach: open VectorCraft with AI agents on (ArtCraft Launcher › Settings › AI agents), then run `vectorcraft-cli mcp`
-without `--headless`; it finds the open window through its connection file (no port to set). `--connect` is deprecated.
+Attach: the user allows agents (Edit › Preferences › AI Integrations: Let AI agents use this window + Allow Agent
+Control; with the `AI-MCP` flag, ArtCraft Launcher › Settings › AI agents), then run `vectorcraft-cli mcp` without
+`--headless` or automation roots; it finds the open window through its connection file. `--connect` is deprecated.
 
-## Error messages seen (0.25.3)
+## Error messages seen (0.27.0)
 - ``unknown command `add_text` `` (in `command_batch`, or `draw_shape` in `vectorcraft-cli run`): use `text.create` / `shape.*`.
 - `automation path rejected: outside the write root|read root <root>: <path>` -> a confined session and a path outside it or a relative path. A boundary, not a bug to route around.
-- `invalid parameters for <cmd>: unknown parameter `ids`; the command takes no parameters` (`type.createOutlines`, `object.path.outlineStroke`: select first).
+- ``invalid parameters for `<cmd>`: unknown parameter `ids`; the command takes: ...`` (`type.createOutlines`, `object.path.outlineStroke`, `object.path.offsetPath`: select first).
+- ``no swatch `x` `` (`paint.setFill {swatch}` with a name that was never created).
+- `this isn't a flat-colour logo (...): use Color mode instead` (`imageTrace.make` with `Flat Logo` on shaded art).
+- `automation filesystem access is not granted: write authority is absent: <path>` (read root only).
 - `invalid parameters for document.exportForScreens: each format is an object {format, scale?, suffix?}`.
 - `render_preview: max_side must be an integer in 1..4096`.
-- `` `view.zoomIn` is a desktop UI command (`ui: true`): it needs the open VectorCraft window: open VectorCraft with AI agents on (ArtCraft Launcher › Settings › AI agents) and run `vectorcraft-cli mcp` without --headless `` -> headless has no window; attach as above.
+- `` `view.zoomIn` is a desktop UI command (`ui: true`): it needs the open VectorCraft window: ... `` -> headless has no window; attach as above.
 - `ui_inspect needs the open VectorCraft window: ...` (same remedy as above).
 - Without `fill`/`stroke`, shapes get white fill and 1 pt black stroke (not an error, a trap).
 - SVG save warning: "SVG keeps the artwork but not everything a VectorCraft document holds (editable

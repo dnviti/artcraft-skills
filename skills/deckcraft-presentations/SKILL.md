@@ -15,11 +15,12 @@ Native format `.deckcraft` (a zip); it also opens/saves `.pptx` and exports png/
 You drive it through the `deckcraft` MCP server. This skill says what to build, in what order, to what
 quality bar, and how to verify it.
 
-Written against DeckCraft 0.20.0 (release `storytold/deckcraft` v0.20.0 and the installed
-`deckcraft-cli 0.20.0 mcp`: `tools/list` plus real calls in a throwaway session). The v0.20.0 release
-notes list no agent-facing change (text tab-stop and hanging-indent fixes, pie-chart legend per-point
-colours, line-chart legend key); points marked "exercised" were run, the others come from tool schemas
-or `--help`. On another build re-check `tools/list` and `list_commands`.
+Written against DeckCraft 0.21.0 (release `storytold/deckcraft`
+[v0.21.0](https://github.com/storytold/deckcraft/releases/tag/v0.21.0) and the installed
+`deckcraft-cli 0.21.0 mcp --headless`: `tools/list` plus real calls in throwaway sessions). Points
+marked "exercised" were run on 0.21.0; the others come from tool schemas, `--help` or the v0.21.0
+`docs/mcp.md`, and driving an open window was not run. On another build re-check `tools/list` and
+`list_commands`.
 
 **A deck should be recognisable without its logo.** By default you will produce the
 conference-template deck: blue theme, centred title, three bullets, an icon on each. Better
@@ -33,19 +34,31 @@ MCP tools (deferred: load schemas with ToolSearch `+deckcraft`, max_results 30):
 `new_presentation`, `open_presentation`, `save_presentation`, `export`, `add_slide`, `add_text_box`,
 `add_shape`, `insert_picture`, `insert_table`, `insert_chart`, `set_text`, `go_to_slide`, `select`,
 `inspect_document`, `inspect_slide`, `render_slide`, `list_commands`, `run_command`, `batch`, plus
-interaction tools (`pointer`, `key`, `type_text`, `select_tool`) and the desktop-only `screenshot` /
-`call_app` (they need the app attached via `deckcraft-cli mcp --connect PORT`; the default session is
-headless with no window).
+`list_presentations`, `agent_folders`, interaction tools (`pointer`, `key`, `type_text`,
+`select_tool`) and the window-only `screenshot` / `call_app` (27 tools in 0.21.0). An argument outside
+a tool's schema is refused (`add_shape: unknown argument ...`, exercised).
+
+- **Window or headless (0.21.0).** Plain `deckcraft-cli mcp` sends every call to the **open DeckCraft
+  window** while the user lets agents use it (ArtCraft Launcher › Settings › AI agents, behind the
+  suite's `AI-MCP` flag); otherwise it works without a window, and a session that has made a windowless
+  call stays windowless. With agents allowed and DeckCraft closed, Preferences › AI Integrations (or
+  `--when-closed launch|headless|error`) decides. `--headless` never touches a window. In the window,
+  files open and save only in the agent folders (`Documents/ArtCraft/Agents/DeckCraft` when none is
+  set): call `agent_folders` before picking paths (headless without roots answers `unrestricted:
+  true`, exercised). Never turn the switch on yourself. `--connect PORT` (app started with
+  `--control PORT`, now needs `--control-token-file`) is deprecated.
 
 - **Everything is a command**: `run_command {command, params}` or `batch {commands:[{command,
   params}], keepGoing?}` (stops at the first error). Discover with `list_commands {filter}` using a
   narrow substring (`"slide."`, `"shape."`, `"format."`, `"table."`, `"animation."`): the unfiltered
-  list is ~98k chars (331 commands in 0.20.0). Trust its param docs.
+  list is ~100k chars (333 commands in 0.21.0). Trust its param docs.
 - **Coordinates are points on the current slide, y down**. Default 16:9 slide is **960x540**.
   `rect: [x, y, w, h]` in commands; `x, y, w, h` in the convenience tools.
 - **Shape ids are looked up on the current slide.** After `slide.new` the new slide becomes current;
   to touch a shape on another slide, `slide.go {index}` (or `go_to_slide`) first, otherwise you get
-  `no such shape`. `slide.new` inserts **after the current slide** (use `at`), so go to the last
+  `no such shape`. Exceptions: `text.set`, `shape.setBounds`, `shape.move` and `format.painterApply`
+  take a `slide` index with the id (`text.set` and `shape.setBounds` exercised); `set_text`, `select`
+  and `edit.select` do not (`select` returns an empty selection, no error). `slide.new` inserts **after the current slide** (use `at`), so go to the last
   slide before appending in order.
 - `format.*` acts on the selected shapes/text: select first (`edit.select {ids}` or the `select` tool).
   `shape.fill`, `shape.line`, `shape.move/resize/setBounds`, `arrange.*` take `ids` or act on the
@@ -57,11 +70,15 @@ headless with no window).
   gives the whole deck. Read them back before editing.
 - **Several decks.** The MCP tools have no document parameter and always act on the active deck.
   `new_presentation` and `file.new` open another deck beside the current one and make it active (the
-  reply carries `document: N`); `window.next` cycles the open decks and `file.close` closes the active
-  one (all exercised). Close the decks you no longer need, and check `inspect_document` (title, path)
-  before editing when more than one is open.
+  reply carries `document: N`); `list_presentations` gives index, title, path, dirty and active,
+  `window.next` cycles the open decks and `file.close` closes the active one (all exercised). Close
+  the decks you no longer need, and check which one is active before editing.
+- **Opening an open deck does not reload it** (exercised): `open_presentation` on a path already open
+  only brings that document forward (`alreadyOpen: true`), even if the file changed on disk. To read
+  the disk version, `file.close` it first, then open. DeckCraft also does not detect outside changes
+  when saving (v0.21.0 known limit): a save overwrites them without warning.
 - **File roots.** A server started with `--automation-read-root DIR` / `--automation-write-root DIR`
-  (headless only, not with `--connect`) refuses any other path for open, pictures, save and export
+  (they force a windowless session; not with `--connect`) refuses any other path for open, pictures, save and export
   (`--help`; exercised for open, save and export) with `automation path rejected: outside the write
   roots ...`. That is a permission grant, not a bug: keep files inside those folders, or tell the user
   which root to widen. Do not switch to `deckcraft-cli` or another interface just to reach the refused
@@ -95,8 +112,8 @@ headless with no window).
    left third always empty; two colours plus black). If no choice traces back to the brief, the idea
    or a constraint, redo it.
 4. **Create the deck**: `new_presentation {theme, blank?}` or `file.new {theme, template, size}`
-   (`file.templates` lists the starters: in 0.20.0 Briefing, Lesson, Pitch, Field Notes and others, each
-   with its theme and slide count; `blank:true` for no first slide).
+   (`file.templates` lists the starters: in 0.21.0 Briefing, Lesson, Pitch, Field Notes, Quarterly and
+   Evening Talk, each with its theme and slide count; `blank:true` for no first slide).
    **Look options** (skip when the user's template or brand fixes the look): in that deck, build the
    title slide and one evidence slide 2-3 ways (the third for a keynote or pitch), differing in
    layout, type pairing and palette. Save and open it (section 8), then ask with the multiple-choice
@@ -126,7 +143,9 @@ slide.new {layout:"titleOnly", title:"..."} ; insert.chart {type, rect, categori
 - **Layouts** (`add_slide`/`slide.new` `layout`): `title`, `titleAndContent`, `sectionHeader`,
   `twoContent`, `comparison`, `titleOnly`, `blank`, `contentWithCaption`, `pictureWithCaption`.
   Prefer a real layout so titles are real placeholders (outline view, accessibility, pptx). `slide.layout
-  {layout, index}` changes a slide's layout; `slide.reset` restores placeholders.
+  {layout, index}` changes a slide's layout; `slide.reset` restores placeholders. `add_slide`/`slide.new`
+  refuse a `title`/`body` the layout has no placeholder for (`blank` takes neither, `titleOnly` no
+  body) and add no slide (exercised).
 - **Text**: placeholders for titles/body; extra text via `add_text_box {x, y, w, text, size, color,
   align}` or `insert.textBox {rect, text}` (height grows to fit). Style with `format.size/color/bold/
   font/align/lineSpacing/paragraph/bullets/numbering/anchor/autofit`. `format.autofit {mode:"shrink"}`
@@ -141,15 +160,19 @@ slide.new {layout:"titleOnly", title:"..."} ; insert.chart {type, rect, categori
   chart shows the default "Chart Title"** (exercised): pass `title`, or set
   `chart.options {id, title:null | "text", legend:"b"|null, dataLabels:true,
   gridlines:false}`; `chart.type`, `chart.data` to change it later. One message per chart: the slide
-  title says what to conclude. A new chart lands at `[144, 81, 672, 378]` unless you give a box.
+  title says what to conclude. A new chart lands at `[144, 81, 672, 378]` unless you give a box, which
+  overlaps a layout title ending at y 133 (exercised): pass `y` below the title. Tables and charts
+  cannot be rotated or flipped (refused).
 - **Tables**: `insert_table {rows, cols, data:[[...]], x, y, w, h}`; then `table.style {style:
   "medium2-accent1"|"light1-accent2"|...}`, `table.options {headerRow, bandedRows}`, `table.cellFill`,
-  `table.columnWidth`, `table.cellAlign`, `table.merge`. Keep to about 5x5; bigger belongs in an appendix.
+  `table.columnWidth`, `table.cellAlign`, `table.merge`, `table.insertColumnRight {keepWidth:true}`
+  (the table keeps its width; default: it grows). Keep to about 5x5; bigger belongs in an appendix.
 - **Pictures**: `insert_picture {path|data, x, y, w, h}` (keep aspect ratio; use `picture.crop` rather
   than stretching); `picture.style`, `shape.altText`. Never use third-party logos or unlicensed images;
   use the user's files or neutral shapes.
 - **SmartArt/diagrams**: `insert.smartArt {kind:"list|process|cycle|hierarchy|pyramid|matrix", items:[...]}`,
-  `smartArt.setNodes`, `smartArt.style`, `smartArt.colors`; or build with shapes + `shape.connect`.
+  `smartArt.setNodes`, `smartArt.style`, `smartArt.colors` (these regenerate the shapes and return the
+  new `{id, ids}`, exercised for insert and colors); or build with shapes + `shape.connect`.
 - **Icons**: `insert.icon {name, rect}` (list with `insert.icons`).
 - **Outline to deck**: `slide.fromOutline {text, markdown:true}` creates slides from headings/bullets,
   then restyle: fast first draft for text-heavy material.
@@ -157,7 +180,7 @@ slide.new {layout:"titleOnly", title:"..."} ; insert.chart {type, rect, categori
   **duplicate**: `slide.duplicate`, **reorder**: `slide.move {from, to}`, **delete**: `slide.delete {index}`.
 - **Motion** (only where it explains something): `transition.set {kind:"fade"|"morph"|"push"...,
   duration}`, `transition.applyAll`, `animation.add {effect, class, start, ids}`; `animation.list`,
-  `transition.list` give the names.
+  `transition.list` give the names. `arrange.ungroup` drops the group's animations (exercised).
 - **Footer/slide numbers**: `design.headerFooter {slideNumber:true, footer:true, footerText:"..."}`.
 
 ## 3. Design quality bar
@@ -174,7 +197,8 @@ Distinctive, legible, restrained. Generic template-looking decks are the main fa
   Roboto, Carlito; check they are installed (`font.used` lists the families in the deck, `font.replace
   {from, to}` swaps one, render to confirm) because missing
   families fall back silently. Two families max; if the deck must open in PowerPoint elsewhere, prefer
-  "Office Compatible" (Carlito) or Liberation fonts.
+  the "Office Compatible" font scheme (Carlito; `design.fonts {name}`, names from `design.themes`) or
+  Liberation fonts.
 - **Type scale for 960x540**: title 36-44 pt, body 24-28 pt, secondary 18-20 pt, captions/labels no
   smaller than 14 pt, footers 12 pt. If it does not fit, cut words, do not shrink below 18 pt for body.
   Line spacing 1.0-1.2 for titles, 1.1-1.3 body. One message per slide; max ~5 bullets, ~8 words each.
@@ -227,7 +251,9 @@ After each slide or small group:
    `render_slide {edit:true}` shows placeholder prompts like the editor.
 3. Fix with commands; `edit.undo` for a bad step.
 4. At the end: `inspect_document` (slide order, titles read as a story: read only the titles in
-   sequence), render every slide, check notes and transitions, spelling of names/numbers.
+   sequence), render every slide, check notes and transitions, spelling of names/numbers. Run
+   `review.accessibility` (`[{slide, shape, issue}]`: alt text, table header rows, link text, reading
+   order) and `review.spelling` for a quick automated pass.
 5. **Back-row critique** (decks beyond a few slides, before section 8): a fresh subagent with a clean
    context, not a fork, gets only the rendered slide PNGs, the outline and design plan, and the tells
    in section 3. It plays a sceptical audience member who has seen a thousand decks: which slides
@@ -241,13 +267,14 @@ A picture beats a JSON diff for aesthetics; JSON beats a picture for exact numbe
 
 ## 6. Save and export
 
-- `save_presentation {path}`: `.deckcraft` (native, keeps everything) or `.pptx` by extension; no path
-  saves in place (only when opened from a file). Also `file.save`, `file.saveAs {path, format}`.
-- `export {path, format}` (format defaults to the path's extension; exercised: pdf as slides and as
-  handouts, png, gif; the rest from the tool schema):
+- `save_presentation {path}`: `.deckcraft` (native, keeps everything), `.pptx`, `.potx` or `.ppsx` by
+  extension; any other extension is refused, use `export` for copies (exercised). No path saves in
+  place (only when opened from a file). Also `file.save`, `file.saveAs {path, format}`.
+- `export {path, format}` (format defaults to the path's extension and must not contradict it;
+  exercised: pdf as slides and as handouts, png, gif, outline, txt, rtf):
   `pptx`; `pdf` (`layout:"slides|notes|handouts"`, `paper:"letter|a4|legal|a3"` and `orientation`
   for notes/handouts, `perPage:1|2|3|4|6|9` for handouts, `slides:[0,1]` 0-based indices, `dpi` 36-600
-  for the slide artwork, `textLayer:false` to drop the searchable text, `frame`, `includeHidden`);
+  for the slide artwork (lower it to shrink the file), `textLayer:false` to drop the searchable text, `frame`, `includeHidden`);
   `png`/`jpeg` (`slide` index, or `all:true` which writes one file per slide named from the path stem
   plus a 1-based number, `s.png` gives `s1.png`, `s2.png`...; `scale`); `gif` (animated, one frame
   per slide: `width` px or `small|medium|large|extraLarge`, `secondsPerSlide`, `loop`, `slides`,
@@ -258,21 +285,22 @@ A picture beats a JSON diff for aesthetics; JSON beats a picture for exact numbe
 - Save into the project directory or the path the user named, descriptive file name
   (`board-update-q3.deckcraft`). Report the full absolute path. `file.properties {title, author}`.
 - Experiments go to a temp dir and are deleted afterwards. Export formats only after acceptance.
-- Standalone `deckcraft-cli` (0.20.0 `--help`) is for work the user asked for or authorized outside the
+- Standalone `deckcraft-cli` (0.21.0 `--help`) is for work the user asked for or authorized outside the
   MCP session, in a scratch directory, never a way around an MCP path refusal (section 0). Useful
   forms: `run [--in FILE | --sample] --cmd 'slide.new={"layout":"titleOnly","title":"Q3"}'
   [--cmd-file F] --save out.deckcraft [--export out.pdf|png|gif --export-params '{...}'] [--print]`
   (`--cmd-file` takes one `id={json}` per line, `#` comments; a failed command stops the run and
   saves nothing), `render FILE [--slide N | --all] [--scale S] [--edit] OUT`, `convert IN OUT`
-  (.deckcraft/.pptx/.pdf/.md/.png/.gif), `describe COMMAND`, `commands`, `info FILE`,
-  `render-transition FILE --slide N --t 0.25,0.5 OUT.png`. Exercised: `render`, `run --cmd-file
-  --export --export-params --print`, `convert` to .md, `info`, `describe file.export`;
-  `render-transition` only read from `--help`.
+  (.deckcraft/.pptx/.pdf/.txt/.md/.png/.jpg/.gif), `describe COMMAND`, `commands`, `info FILE`,
+  `render-transition FILE --slide N --t 0.25,0.5 OUT.png`. `run --save` takes presentation formats
+  only. Exercised: `render`, `run --cmd-file --export --export-params --print`, `convert` to .md,
+  `info`, `describe file.export`, `render-transition`.
 
 ## 7. Top gotchas
 
-- `no such shape`: the shape id belongs to another slide. `slide.go` first; ids come from
-  `inspect_slide` and change per slide.
+- `no such shape`: the shape id belongs to another slide. `slide.go` first (or pass `slide` where
+  section 0 lists it); ids come from `inspect_slide` and change per slide.
+- `alreadyOpen: true` means you are looking at the in-memory deck, not the file: `file.close`, reopen.
 - `slide.new` inserts after the current slide, not at the end.
 - `new_presentation` creates one title slide with empty placeholders; fill them or delete the slide.
 - A freshly inserted chart says "Chart Title" unless `insert_chart` got a `title`: pass one, or set
@@ -288,14 +316,14 @@ A picture beats a JSON diff for aesthetics; JSON beats a picture for exact numbe
   off the slide (check the render).
 - Themes are plain: nothing decorative appears unless you add it; do not leave a bare white default deck.
 - `list_commands` with no filter overflows the output; always filter.
-- Desktop-only tools (`screenshot`, `call_app`, `pointer` with UI state) fail in the headless session: use
-  `render_slide`.
+- `screenshot` and window-only `call_app` methods fail in a windowless session: use `render_slide`.
 - Do not claim a slide "looks right" without having rendered it.
 
 ## 8. Show and approve (mandatory final phase)
 
-Every deck ends here, after the verify loop. The headless `deckcraft` MCP session has no window, so
-the user cannot see the deck until you save it and open the real app on it.
+Every deck ends here, after the verify loop. A windowless `deckcraft` MCP session cannot be seen by
+the user until you save the deck and open the real app on it. When the session drives the open window
+(section 0), the deck is already on screen: save it (inside the agent folders), skip step 2 and ask.
 
 1. **Save** with `save_presentation {path}` as `.deckcraft` (native) into the project directory (the
    current working directory) or the path the user named, with a descriptive name. Note the full
@@ -303,7 +331,7 @@ the user cannot see the deck until you save it and open the real app on it.
    but still show the `.deckcraft` first).
 2. **Open DeckCraft on that file**, detached so it does not block:
    `setsid deckcraft /abs/path/deck.deckcraft >/dev/null 2>&1 &`
-   (`deckcraft [--control PORT] [--sample] [--show] [FILE...]` is the desktop app, `/usr/bin/deckcraft`;
+   (`deckcraft [--control PORT] [--control-token-file PATH] [--sample] [--show] [FILE...]` is the desktop app, `/usr/bin/deckcraft`;
    `.deckcraft` has MIME type `application/x-deckcraft`, and `.pptx` is associated too, so
    `setsid xdg-open /abs/path/deck.deckcraft >/dev/null 2>&1 &` works when DeckCraft is the default
    handler. Add `--show` to start the slide show.) If the app is already open on this deck, do not
@@ -311,8 +339,9 @@ the user cannot see the deck until you save it and open the real app on it.
 3. **Stop and ask.** Give the user the full file path and ask them to accept the deck or describe the
    changes. Never continue on your own: no export, sending or handoff before explicit acceptance.
    Silence or a vague reaction is not acceptance.
-4. **Loop on changes.** Apply the requested changes (if the user edited and saved the deck in the app,
-   `open_presentation {path}` first so you work on their version), re-run the verify loop for what
+4. **Loop on changes.** Apply the requested changes (if the user edited and saved the deck in the app and your
+   session is windowless, `file.close` your stale copy, then `open_presentation {path}`, so you work on
+   their version), re-run the verify loop for what
    changed, `save_presentation` again, reopen/refresh DeckCraft on the file, and ask again. Repeat until
    the user accepts.
 5. **Inside a subagent** (it cannot talk to the user): do steps 1 and 2, then return the file path and a

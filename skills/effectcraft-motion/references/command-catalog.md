@@ -1,11 +1,12 @@
-# EffectCraft command catalogue (installed build 0.26.0, 766 commands, 308 effects)
+# EffectCraft command catalogue (installed build 0.27.0, 770 commands, 308 effects)
 
-Verified against EffectCraft v0.26.0 (github.com/storytold/effectcraft/releases/tag/v0.26.0 and the 0.19-0.25 release
-notes) and the installed `effectcraft-cli` 0.26.0 (`commands --json`, MCP `tools/list`, `get_state`, `renderQueue.formats`).
+Checked against EffectCraft v0.27.0 (github.com/storytold/effectcraft/releases/tag/v0.27.0) and the installed
+`effectcraft-cli` 0.27.0 (headless MCP `tools/list`, `command_list`, `get_state`, `renderQueue.formats`). Every
+command id below exists in that list; params not re-run on 0.27.0 come from the command docs.
 
 Always confirm with `command_list {filter:"<text>"}` (the `params` doc is authoritative; `?` = optional,
 `→` = what it returns; `compact:true` for ids and labels only, `schemas:true` for JSON Schemas). Families by id prefix:
-layer 124, view 78 (UI), file 66, keys 37, comp 33, edit 27, effect 25, track 22, essential 22, renderQueue 20,
+layer 126, view 79 (UI), file 66, keys 37, comp 33, edit 27, effect 25, track 22, essential 22, renderQueue 21,
 camera 20, prop 18, mask 18, time 17, text 14, roto 14, help 14 (UI), project 13, footage 12, app 12, puppet 10,
 window 9, scriptui 9, anim 9, shape 8, library 8, shortcuts 7, path 7, mediaBrowser 7, playback 6, paint 6, markers 5,
 learn 5, templates 5, prefs 5, objectMatte 5, face 5, script 4, render 4, material 4, warp 3, storage 3, paths 3,
@@ -34,7 +35,7 @@ panel/UI actions and do nothing useful headless.
 - Create: `layer.newText {text,name,position,box,font,style,size,fill,stroke,strokeWidth,tracking,leading,justify,allCaps,...}`,
   `layer.newSolid {name,color,width,height}`, `layer.newShape {kind:rect|rounded|ellipse|star|polygon|none,size,fill,stroke,strokeWidth,position,name}`,
   `layer.newNull`, `layer.newAdjustment`, `layer.newCamera {type,preset,zoom,position,poi,dof}`, `layer.newLight {kind,color,intensity,castsShadows}`,
-  `layer.new3dPrimitive {kind:cube|sphere|plane|torus|cone|cylinder,...}`, `layer.addItem {item,time,index,position,duration}`, `layer.newContentAwareFill`, `layer.autoTrace`.
+  `layer.new3dPrimitive {kind:cube|sphere|plane|torus|cone|cylinder,...}`, `layer.addItem {item,time,index,position,duration}`, `layer.newContentAwareFill`, `layer.autoTrace`; offsets with `layer.timing {layer,start,in,out}` (comp seconds).
 - Edit: `layer.settings`, `layer.setText {layer,range,text,font,size,fill,justify,...}`, `layer.setTransform {layers,prop:anchor|position|scale|orientation|rotation|opacity,value}`,
   `layer.setBlendMode {layers,mode}`, `layer.setTrackMatte {layer,matte,kind:alpha|alphaInverted|luma|lumaInverted}`, `layer.setParent {layers,parent,compensate}`,
   `layer.setSwitch {layers,switch:video|audio|solo|lock|shy|collapse|quality|fx|frameBlend|motionBlur|adjustment|threeD|guide,value}`,
@@ -47,11 +48,12 @@ panel/UI actions and do nothing useful headless.
 
 ## Properties and keyframes
 - Tools: `get_layer {comp?,layer,time?,depth?,flat?}`, `get_property {layer,path,time?}`, `set_property {layer,path,value,time?,expression?}`,
-  `add_keyframe {layer,path,time|keys:[{time,value}],value?,interpolation}`.
+  `add_keyframe {layer,path,time|keys:[{time,value}],value?,interpolation}`. Both take `timeBase: layer|comp`, default layer.
 - Commands: `prop.get`, `prop.set {layer,path,value,time,timeBase:layer|comp}`, `prop.toggleAnimation`, `prop.addKey`, `prop.setExpression {layer,path,expression,enabled}`,
   `prop.reset`, `prop.separateDimensions`, `prop.pickWhip {layer,path,target:{layer,path}}`, `prop.convertExpressionToKeyframes`.
 - Keys: `keys.select {keys:[{layer,prop,time}]}` then `keys.easyEase|easyEaseIn|easyEaseOut|toggleHold|interpolation|velocity|move|delete|timeReverse|wiggle|smooth|transform`;
   absolute: `keys.set {layer,path,time,newTime,value}`, `keys.setEase {layer,path,time,side:in|out,speed,influence}`, `keys.setSpatialTangents`; `motion.sketch {points}`.
+- Layer references also accept `"@id"` (that id only, refused if gone; a bare number can fall back to a stack position).
 - Time: `time.set {time|frame|timecode}`, `time.step`, `time.nextKey`, `time.go {to}`.
 - Presets: `anim.builtinPresets {category}`, `anim.applyBuiltinPreset {preset,layers}`, `anim.savePreset {path}`, `anim.applyPreset {path,layers}`.
 - Expressions: `expr.errors {comp,time}`; the engine is AE-style JS (wiggle, loopOut, linear, ease, thisComp.layer(...), effect(...)("Slider")).
@@ -88,15 +90,15 @@ panel/UI actions and do nothing useful headless.
 `essential.exportTemplate {comp,path:.ectemplate,name}`, `essential.importTemplate {path,comp,addToComp}`, `templates.list`, `templates.create {id|path}`, `templates.saveAs {name,...}`.
 
 ## Render and export
-- `renderQueue.add {comp,template,format:h264|hevc|av1|prores|uncompressed|webm|png|jpeg|tiff|exr|tga|gif|wav|aiff,output,log,quality,resolution:full|half|third|quarter|scale,timeSpan:workArea|comp|custom,start,end,duration,frameRate,skipExisting,storageOverflow,channels:rgb|rgba|alpha,bitrate,webmBitrate,keyframeInterval,proresProfile,exrCompression,exrBitDepth,profile,level,rateControl,webmCodec:vp9|av1,audioBitrate,opusApplication,audio:auto|on|off,proxyUse,effects,motionBlur,colorDepth,...}` -> item;
-  `renderQueue.setRenderSettings`, `setOutputModule`, `setOutput {path}`, `render.addOutputModule` (extra outputs), `renderQueue.render {wait:true}`, `renderQueue.list/stop/remove/move/duplicate`, `renderQueue.formats`, `renderQueue.templates`, `renderQueue.saveTemplate`.
+- `renderQueue.add {comp,comps,template,format:h264|hevc|av1|prores|uncompressed|webm|png|jpeg|tiff|exr|tga|gif|wav|aiff,output,log,quality,resolution:full|half|third|quarter|scale,timeSpan:workArea|comp|custom,start,end,duration,frameRate,skipExisting,storageOverflow,channels:rgb|rgba|alpha,bitrate,webmBitrate,keyframeInterval,proresProfile,exrCompression,exrBitDepth,profile,level,rateControl,webmCodec:vp9|av1,audioBitrate,opusApplication,audio:auto|on|off,proxyUse,effects,motionBlur,colorDepth,...}` -> item;
+  `renderQueue.setRenderSettings`, `setOutputModule`, `setOutput {path}`, `render.addOutputModule` (extra outputs), `renderQueue.render {wait:true,allowMissing?}`, `renderQueue.setRender {item,render}`, `renderQueue.progress`, `renderQueue.list/stop/remove/move/duplicate`, `renderQueue.formats`, `renderQueue.templates`, `renderQueue.saveTemplate`.
 - Stills: `comp.saveFrameAs {path:.png,time,scale}`, `comp.saveFrameAsPsd`, `comp.saveFrameAsExr`, tool `render_frame {time,max_side,path,transparent,inline}`; `times:[...]` (up to 64) with `columns`, `labels` returns one contact-sheet PNG.
 - `render.preRender {comp,output,format}`, `render.saveCurrentPreview`.
 - Interchange: `file.exportLottie {comp,path:.json|.lottie,includeExpressions,textAsShapes}`, `file.exportTimeline {comp,path,format:xml|fcpxml|otio|edl|aaf|omf,prerender,precomps,background}`,
   `file.importAep {path,dryRun,allowLosses,applySettings}` / `file.exportAep {path,dryRun,allowLosses}` (After Effects projects; both return a report of what is lost; read it with `dryRun:true` first),
   `camera.exportBlender {path:.py,comp,layer,effect,sensorWidth,unitScale,startFrame,includePoints}` (3D Camera Tracker solve).
 - Folder watching: `file.watchFolder {folder}` renders queued `.ecproj`s and writes `<project>.status.json`.
-- CLI (standalone work the user asked for): `effectcraft-cli render [--comp C] --out FILE --format F [--start S --end E | --work-area] [--fps N] [--resolution ...] [--quality best|draft] [--channels rgb|rgba] [--jpeg-quality N] [--bitrate KBPS] [--prores PROFILE] [--profile main|main10] [--level auto|4.1] [--rate-control bitrate|quality] [--video-quality N] [--keyint FRAMES] [--audio auto|on|off] [--webm-codec vp9|av1] [--audio-bitrate KBPS] [--opus-app audio|voice] [--exr-compression C] [--exr-depth half|float] [--progress] [--queue]`,
+- CLI (standalone work the user asked for): `effectcraft-cli render [--comp C] --out FILE --format F [--start S --end E | --work-area] [--fps N] [--resolution ...] [--quality best|draft] [--channels rgb|rgba] [--jpeg-quality N] [--bitrate KBPS] [--prores PROFILE] [--profile main|main10] [--level auto|4.1] [--rate-control bitrate|quality] [--video-quality N] [--keyint FRAMES] [--audio auto|on|off] [--webm-codec vp9|av1] [--audio-bitrate KBPS] [--opus-app audio|voice] [--exr-compression C] [--exr-depth half|float] [--progress] [--queue] [--allow-missing] [--allow-missing-effects]`,
   `render-frame [--comp C] [--time S|--frame N] [--max-side PX|--scale K] [--out F.png] [--transparent]`, `render --template T.ectemplate --values V.json`, `run --commands FILE|-`, `replay SCRIPT.jsonl`, `bench`.
 
 ## Plug-ins and community library
@@ -106,12 +108,12 @@ panel/UI actions and do nothing useful headless.
 ## Jobs
 `jobs.list`, `jobs.wait`, `jobs.cancel` for background work (`wait:false` variants: import probing, tracking, roto, render).
 
-## Verified behaviours (smoke test)
-- `comp.new` -> `{comp:1}`; `layer.newSolid` -> `{layer:4}`; `layer.newText` -> `{layer:27}` (uids).
+## Verified behaviours (smoke test, 0.27.0 headless)
+- `comp.new` -> `{comp:id}`; `layer.newSolid`/`newText` -> `{layer:id}` (uids).
 - `add_keyframe` with `keys` + `interpolation:"easyEase"` replies with the key list (in/out Bezier).
 - `add_effect` Gaussian Blur `{blurriness:5}` -> params paths `effects/#1/blurriness`, `dimensions`, `repeatEdge`.
 - `renderQueue.add {format:"h264",output:abs.mp4,resolution:"half"}` then `renderQueue.render` -> 320x180 @12 fps 2 s became a 160x90, 24-frame H.264 (verified with ffprobe).
-- CLI `render --format png --end 0.25 --resolution quarter` -> `seq_00000.png`...; `--format webm` works.
-- `effectcraft-cli script --eval '1+1'` -> `2` (standalone CLI; the confined MCP refuses `script.run` / `run_script`).
-- MCP session on 0.26.0 (disposable project): `render_frame {times:[0,0.5,1,1.5], columns:2, max_side:200}` -> one 400x226 sheet; `renderQueue.add` `hevc`/`av1`/`tga` + `renderQueue.render {wait:true}` wrote 50-frame HEVC and AV1 mp4 (ffprobe: `hevc`/`av1`, 320x180 at resolution half) and 50 `.tga` files; default bitrate H.264 15000 kbps, HEVC/AV1 10000 kbps.
-- Confined MCP (`--automation-read-root/--automation-write-root` on a scratch dir): `save_project` and `renderQueue.add` with an output outside it failed with `cannot write ...: it is outside the automation roots`; `save_project` inside it worked; `run_script` failed with `script.run is not available while file access is confined`.
+- `effectcraft-cli script --eval '1+1'` -> `2` (standalone CLI; MCP sessions refuse `script.run` / `run_script`).
+- `render_frame {times:[0,1,2,3], columns:2, max_side:100}` -> one 200x112 sheet; PNG sequence, H.264, HEVC, AV1, VP9 WebM, ProRes 4444 (`yuva444p12le`), WebM with `alpha_mode`, Uncompressed, GIF, TGA and EXR renders completed; default bitrate H.264 15000 kbps, HEVC/AV1/WebM 10000 kbps.
+- Headless confinement: without roots `save_project` fails (`automation write roots: none`); with roots, saving or rendering outside them or to a relative path fails; `run_script` is refused.
+- `file.exportLottie`, and `file.exportAep` (`dryRun`, then `allowLosses`) followed by `file.importAep {dryRun:true}` returned reports on a small solid/text comp.

@@ -1,6 +1,6 @@
 # WordCraft assembly: build, swap, check
 
-Verified headless with `wordcraft-cli` 0.21.0 and poppler's `pdftoppm` on the document these scripts build. The desktop app was not opened. For general editing (styles, lists, headers and footers), use the `wordcraft-documents` skill. This file covers the steps that need exact paragraph numbers: tables, captioned figures, a contents list, page breaks and figure swaps.
+Verified headless with `wordcraft-cli` 0.22.0 and poppler's `pdftoppm` on the document these scripts build. The desktop app was not opened. For general editing (styles, lists, headers and footers), use the `wordcraft-documents` skill. This file covers the steps that need exact paragraph numbers: tables, captioned figures, a contents list, page breaks and figure swaps.
 
 ## Order of work
 
@@ -60,7 +60,7 @@ Save as `swap.json`. Confirm with the listing script below that paragraph 8 is t
 ],"save":["doc-swapped.docx"]}
 ```
 
-`picture.change` replaces the image. In the verified run the 200 pt width stayed, and the 300 × 300 image gave a 200 × 200 pt picture (2540000 × 2540000 EMU) in place of the 200 × 120 pt stub. Only a square replacement was tested. Whether `picture.change` keeps the alt text was not checked, so `picture.altText` sets it again; it gave "Swapped figure" in the verified run.
+`picture.change` replaces the image. In the verified run the 200 pt width stayed, and the 300 × 300 image gave a 200 × 200 pt picture (2540000 × 2540000 EMU) in place of the 200 × 120 pt stub. A 600 × 100 replacement kept the 200 pt width too (200 × 33 pt). `picture.change` also kept the old alt text, so `picture.altText` is needed only when the new figure needs a new description; it gave "Swapped figure" in the verified run.
 
 ## Paragraph listing
 
@@ -110,12 +110,13 @@ Read every page image before you report. One page can also be rendered with `wor
 
 - `edit.goto` is 1-based and counts paragraphs in document order, including table-cell paragraphs. Every insertion above a target shifts its number.
 - `insert.table` puts the table before the targeted paragraph, as the build shows.
-- `text.insert` with `"paragraphs": true` splits the text on newlines.
+- `text.insert` with `"paragraphs": true` splits the text on newlines. Each break counts as Enter, so AutoCorrect can change the text (a lowercase `x` became `X`); put `{"command":"tools.autocorrect","params":{"enabled":false}}` first when the wording must stay as typed.
+- `para.keepNext` and `para.pageBreakBefore` toggle when `value` is left out; pass it.
 - `insert.picture` is inline in the caret's paragraph. Give each figure an empty slot paragraph of its own.
 - `para.heading1`, `para.keepNext` and `para.pageBreakBefore` apply only to the targeted paragraph.
 - `references.caption` with `"position": "below"` puts the caption under the picture.
 - `references.toc` inserts the field `TOC \o "1-2" \h \z \u`. Run `references.updateFields` after it, as the build does.
 - `layout.size` with `{"name": "A4"}` writes `w:pgSz` 11906 × 16838 twips.
 - Run the commands from the folder that holds the scripts and images, as in the verified run. `run --file doc.docx --script swap.json` works on an existing document.
-- `validate` exits 0 on pass (verified). Exit codes 1 (fail), 2 (incomplete) and 3 (usage or I/O error) come from the help text and were not run.
+- `validate` exits 0 on PASS and 1 on FAIL or an unreadable file (verified; INCOMPLETE is also 1 per the help, not run). A usage error exits 2 (verified).
 - In the command catalogue but not run here: `edit.find`, `edit.replace`, `edit.replaceAll`, `para.spacing`, `file.exportPdf`.

@@ -37,7 +37,8 @@ extreme photos.
 
 ## 7. Batch web export
 `export {ids:[...], dir:"/abs/out/web", format:"jpeg", longEdge:2000, quality:85, colorSpace:"srgb", metadata:"copyright",
-naming:"{name}-web", conflict:"unique"}`; smaller twin: `format:"webp", longEdge:1200, quality:80`. Report the returned paths.
+naming:"{name}-web", conflict:"unique"}`; smaller twin: `format:"webp", longEdge:1200, quality:80`. Report the returned paths
+(`unique` also applies to a single `path` since 0.24.0; pass `conflict:"overwrite"` to replace a file).
 Built-in presets cover common targets: `export {ids, dir, preset:"Instagram Feed"}`, `"Instagram Story / Reel"`, `"Web / Portfolio"`, `"Full Resolution Master"` (0.19+; list them with `export.presets`).
 
 ## 8. Print-ready file and proof

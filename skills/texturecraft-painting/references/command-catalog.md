@@ -1,7 +1,7 @@
-# TextureCraft command catalog (v0.7.3)
+# TextureCraft command catalog (v0.7.4)
 
-From `texturecraft-cli commands` (251 commands) of the installed 0.7.3 build. Every command id below was checked
-against that listing; the parameters were carried over from the 0.6.1 catalog and re-checked only where noted.
+From `texturecraft-cli commands` (257 commands) of the installed 0.7.4 build. Every command id below was checked
+against that listing; many parameters were carried over from the 0.6.1 catalog and were not all re-run.
 `command_list {filter}` is the live source. Over MCP use the workspace tools for anything with a host
 path (`project_open/save`, `mesh_import/export/reimport`, `bake_mesh_add`, `resource_import`, `material_save/load`,
 `textures_export`); the same-named `file.*`, `resource.import`, `material.save/load`, `bake.highPoly.add` and
@@ -17,8 +17,9 @@ path (`project_open/save`, `mesh_import/export/reimport`, `bake_mesh_add`, `reso
 | `textureSet.resolution` | `{ts?, resolution: 128..8192 (power of two)}` |
 | `textureSet.channel.add/remove` | `{ts?, channel}` |
 | `textureSet.settings` | `{ts?, heightStrength?, normalFormat?: openGl\|directX}` |
+| `project.autosaves` / `project.autosave.discard` | new in 0.7.4; refused over MCP |
 | `textureSet.parts` | mesh part names, for geometry masks |
-| `textureSet.uvTiles`, `textureSet.tile.resolution` | UDIM mode and per-tile size |
+| `textureSet.uvTiles {enabled}`, `textureSet.tile.resolution` | UDIM mode and per-tile size |
 | `textureSet.meshMap.set/clear/import` | use external baked maps (`Body_ao.png` naming) |
 | `file.reimportMesh` | `{path?, preserveStrokes?}` (`mesh_reimport`) |
 | `edit.undo/redo/history` | `{steps?}` |
@@ -51,7 +52,8 @@ path (`project_open/save`, `mesh_import/export/reimport`, `bake_mesh_add`, `reso
 opacity, spacing, hardness, angle, alpha, symmetryX/Y/Z/Radial, ...}`, `tool.material {channel, color\|value, solo}`,
 `tool.stroke {points, viewport?}` (viewport pixels) and `tool.strokeUv {points}` (UV), `tool.click`, `tool.stencil`,
 `tool.path`/`path.edit`, `brush.preset.list/apply/save/load`, `alpha.list`, `resource.import/list/remove`,
-`resource.text {text, font?, size?, color?}`, `text.fonts`. The `paint_stroke` tool combines material + brush + stroke
+`resource.text {text, font?, size?, color?}`, `text.fonts`. 0.7.4 adds `tool.clone.absolute` / `tool.clone.relative`
+(fixed or relative clone source; not exercised). The `paint_stroke` tool combines material + brush + stroke
 in one call.
 
 ## Bake
@@ -65,33 +67,33 @@ thickness?, bentNormal?, ...}`, `bake.highPoly.add/remove/list`, `bake.cage.set/
 ## View, camera, display, export
 
 `viewport.view {mode: material\|uvChecker\|mask\|<channel>\|map:<id>}`, `viewport.frame`, `camera.set/get/add/select/list`
-(`camera.set {yaw,pitch,distance,fov,target,ortho}`), `display.set {environment, exposure, toneMapping, shadows,
+(`camera.set {yaw,pitch,distance,fov,target,ortho}`), `camera.view {view: front\|back\|left\|right\|top\|bottom}`, `display.set {environment, exposure, toneMapping, shadows,
 aoIntensity, bloom, ...}`, `export.presets`, `export.plan {preset?, ts?, format?, bitDepth?, dithering?, size?, colorSpace?, maps?}` (lists the
-outputs without writing), `export.preview`, `export.preset.get/save/remove`, `file.exportTextures` (`textures_export`),
-`file.exportMesh {path, format?}` (`mesh_export`).
+outputs without writing; `ts` takes an index or list here, while `textures_export` takes an index or `"all"`), `export.preview`, `export.preset.get/save/remove`, `file.exportTextures` (`textures_export`),
+`file.exportMesh {path, format?, recomputeNormals?}` (`mesh_export`).
 
 ## CLI equivalents (read-only or scratch use)
 
 ```text
 texturecraft-cli info <project.tcraft | mesh | builtin:<id>>
 texturecraft-cli new <mesh | builtin:id> out.tcraft [--resolution N] [--sample]
-texturecraft-cli run <input> <command-id> [params-json] [-o out.tcraft]
-texturecraft-cli bake <input> [-o out] [--resolution N] [--maps id,id]
+texturecraft-cli run <input> <command-id> [params-json] [-o out.tcraft] [--in-place]
+texturecraft-cli bake <input> [-o out] [--in-place] [--resolution N] [--maps id,id]
 texturecraft-cli export <input> <dir> [--preset NAME] [--format EXT] [--padding MODE] [--size N]
-texturecraft-cli render <input> out.png [--size WxH] [--view 3d|2d] [--camera NAME] [--samples N] [--cpu]
+texturecraft-cli render <input> out.png [--size WxH] [--view 3d|2d] [--camera NAME] [--yaw DEG] [--pitch DEG] [--samples N] [--bounces N] [--cpu]
 ```
 
-These do not apply the MCP roots; use them only when the user asked for the CLI or authorized scratch work.
+`-o` replaces the opened project only with `--in-place`. These do not apply the MCP roots; use them only when the user asked for the CLI or authorized scratch work.
 
 ## Evidence
 
-On 0.7.3 (scratch folder): `command_list`, `command_run export.presets` (17 entries), `tools/list` (23 tools), the
-`texturecraft-cli` subcommands above (`--help`), and `material_load` of a MaterialCraft 0.5.0 `.mcmat` (version 3)
-returning a layer id.
+On 0.7.4 (headless MCP, scratch folder): `tools/list` (23 tools), `project_new` (crate, cube), `mesh_import` of a
+UV-less OBJ, `mesh_reimport`, `bake` (GPU, the map ids above), `bake_mesh_add`, `layer.add.fill/paint/image/decal`,
+`layer.instantiateAll`, `mask.add.black`, `effect.add.generator`, `material.apply`, `mask.smart.apply`,
+`paint_stroke`, `camera.set`, `viewport_render` (plain, `samples`, 2D), `resource_import`, `export.presets`
+(17 entries), `export.plan`, `textures_export`, `mesh_export` (glb, obj, usdz), `material_save/load` (`.tcmat`,
+MaterialCraft 0.5.0 `.mcmat`), `project_save/open`, and the refusals named in `SKILL.md`. CLI subcommands: `--help`
+only.
 
-On 0.6.1 (scratch folder, not re-run on 0.7.3): `project_new` (crate, sphere, cube), `bake` (GPU),
-`layer.add.fill/paint/image`, `mask.add.black`, `effect.add.generator`, `material.apply`, `mask.smart.apply`,
-`paint_stroke`, `viewport_render` (plain and `samples`), `resource_import`, `textures_export`, `project_save/open`,
-`mesh_export` (glb), `material_save`, `material_load` of a 0.4.1 `.mcmat`/`.mcraft` (both rejected), and the
-errors named in `SKILL.md`. Release-doc evidence only: UDIM, decals, cloning, bridge tools, `mesh_import`
-UV generation, `.mtlx` import.
+On 0.6.1, not re-run since: `project_new` (sphere) and `material_load` of 0.4.1 `.mcmat`/`.mcraft` (both rejected).
+Release-doc evidence only: UDIM, cloning, bridge tools, `.mtlx` import.

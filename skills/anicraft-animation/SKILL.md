@@ -14,12 +14,12 @@ opens `.fla` and `.xfl`) holds scenes, layers, keyframes, tweens and a symbol li
 engine command. You drive it with the `anicraft` MCP server (headless engine, no window) or `anicraft-cli`.
 This skill says what to build, how to check it, and how to hand it over.
 
-Facts below are anchored to **AniCraft v0.3.0**: the release notes and `docs/mcp.md` at tag `v0.3.0`, plus
-the official `anicraft-cli` 0.3.0 release asset (checksum matched `SHA256SUMS.txt`) run in a scratch folder
-(`tools/list`, command registry, a tween and export workflow). Newer or older builds may differ: trust the
-live `anicraft_commands` output over this text.
+Facts below are anchored to **AniCraft v0.4.0**: the release notes and `docs/mcp.md` at tag `v0.4.0`, and the
+installed `anicraft-cli` 0.4.0 run headless in a scratch folder (`mcp` tool list, command registry, tween,
+export and reopen workflows). The open-window mode, `--bridge`, plug-ins and `.fla`/`.xfl` import were not
+exercised. Newer or older builds may differ: trust the live `anicraft_commands` output over this text.
 
-- Commands worth knowing, with the params seen in v0.3.0: `references/command-catalog.md`
+- Commands worth knowing, with the params seen in v0.4.0: `references/command-catalog.md`
 - Siblings: `effectcraft-motion` (compositing, effects, keying, 3D), `filmcraft-video` (edit footage; it can
   place an exported WebM/MP4), `soundcraft-audio` (audio only), `vectorcraft-illustration` (static artwork).
 
@@ -31,10 +31,21 @@ pick; never choose for them.
 
 ## 0. Tools and file access
 
-Default MCP tools (v0.3.0 `tools/list`, five): `anicraft_commands {filter?}`, `anicraft_run {command, params?}`,
+Default MCP tools (v0.4.0 `tools/list`, six): `anicraft_commands {filter?}`, `anicraft_run {command, params?}`,
 `anicraft_run_script {steps:[{command, params?}]}` (stops at the first error; earlier steps stay done),
 `anicraft_document {}` (stage, scenes, layers, keyframes, library, current frame/layer/selection),
-`anicraft_render {frame?, scale?}` (PNG, `scale` default 0.5). Tools may be deferred: load their schemas first.
+`anicraft_render {frame?, scale?}` (PNG, `scale` default 0.5), `agent_folders {}` (`read_folder`,
+`write_folder`). Tools may be deferred: load their schemas first.
+
+**Which document are you editing?** `anicraft-cli mcp` has two modes:
+
+- **Headless** (`mcp --headless` with both roots, or with a document or `--sample`): a document of its own, no
+  window. Default for this skill.
+- **The user's open window** (v0.4.0, from the docs): plain `mcp` while agents are allowed (AniCraft
+  Preferences > Agents > Let AI agents use this window, or the Launcher's AI agents switch) edits the window
+  live and keeps to the agent folders (`Documents/ArtCraft/Agents/AniCraft` by default); if AniCraft is closed
+  it starts it (`--when-closed launch|headless|error`). So before the first edit call `anicraft_document`: if it
+  holds work you did not make, ask before changing it. Never turn either switch on yourself.
 
 - **Only the aggregated ArtCraft server?** If the `anicraft_*` tools are not exposed directly but
   `craft_list_apps`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and
@@ -48,15 +59,18 @@ Default MCP tools (v0.3.0 `tools/list`, five): `anicraft_commands {filter?}`, `a
 - **Frames in JSON params are 0-based** (also `from`/`to` of the exports, verified: `0..23` wrote 24 frames).
   CLI flags (`--frame`, `--from`, `--to`) are **1-based**, as in the timeline. Error messages may print the
   1-based number (frame 0 reported as "frame 1").
-- **The server needs both roots** and exits with code 2 without them: `--automation-read-root DIR`
-  (repeatable) and `--automation-write-root DIR`. Reads only inside a read root, writes/exports/saves only
+- **A headless server needs both roots** and exits with code 2 without them: `--automation-read-root DIR`
+  (repeatable) and `--automation-write-root DIR` (add `--headless` so it never takes over an open window).
+  Reads only inside a read root, writes/exports/saves only
   inside the write root; a refused path comes back as a tool error naming the root. If a path is refused,
   put the files in an allowed folder, or tell the user once which flag to widen (re-register the MCP
   server); never edit their config yourself. Do not switch to `anicraft-cli exec`/`run` or the bridge just to
   get around a refusal: those are separate, unrestricted routes, used only when the user asked for the CLI or
   authorized work in a scratch folder.
-- `--bridge PORT` drives the open window started with `anicraft --control PORT`; edits appear live.
-- Over `mcp`/`serve` every `ffmpeg` param is refused: the program comes from `ANICRAFT_FFMPEG` or the PATH.
+- `--bridge PORT` (window started with `anicraft --control PORT`) is deprecated in 0.4.0; a window started
+  that way is not found by plain `mcp`.
+- Over `mcp`/`serve` every `ffmpeg` param is refused: the program (WebM, video import) comes from
+  `ANICRAFT_FFMPEG` or the PATH.
 - Commands that lose unsaved work or replace a file refuse until params carry `"confirm": true`. Ask the
   user before adding it, except for scratch files you made.
 - A failing command is a tool error and changes nothing; `edit.undo` reverts the last step.
@@ -76,17 +90,23 @@ Scale to the request: a looping bouncing ball is one layer, one symbol and two k
 
 ## 2. Building blocks
 
-- **Draw**: `draw.rect/ellipse/star/line/path/freehand/brush {... fill, stroke, object}`. `object:true` makes a
-  drawing object that does not merge with shapes under it; raw shapes merge (default). Text: `text.create`.
-  Import: `file.import {path (.svg/.png/.jpg/.wav/.ogg/.mp3)}` or `file.import_to_library`.
+- **Draw**: `draw.rect/ellipse/star/line/path/freehand/brush {... fill, stroke, object}`; colours are
+  `#rrggbb[aa]` (`#e33` is refused). Pass `object` explicitly: `true` is a drawing object, `false` a raw shape
+  that merges with what is under it (when omitted, the Object Drawing setting decides; it was on in a fresh
+  headless session). `draw.rect_primitive/oval_primitive` keep radii and angles editable. Text: `text.create`.
+  Import: `file.import {path (.svg/.png/.jpg/.bmp/.webp/.gif/.psd/.wav/.ogg/.mp3)}` or `file.import_to_library`.
+  `file.open` also reads a Lottie `.json`/`.lottie` as a new document (read `left_out`).
 - **Symbols**: `modify.convert_to_symbol {name, kind:graphic|movie_clip|button}` on the selection (drawing
-  something selects it). Reuse with `library.place {symbol,x,y}`. Name every layer (`layer.rename`) and symbol.
+  something selects it). Empty symbol: `library.new_symbol {name, kind}` (opens it; `symbol.exit` returns).
+  Reuse with `library.place {symbol,x,y}`. Name every layer (`layer.rename`) and symbol.
 - **Classic tween** (symbol instance A to B): put the object on frame 0, `timeline.insert_keyframe {frame:N}`,
+  **`timeline.goto {frame:N}`** (inserting does not move the playhead, so the edit would land on frame 0),
   change the object there (`element.set_transform {x,y,sx,sy,rotation}`), then
-  `timeline.create_tween {frame:0, easing}`. Verified: this also accepted a raw shape; convert to a symbol for
+  `timeline.create_tween {frame:0, easing}`. In v0.3.0 this also accepted a raw shape; convert to a symbol for
   clean scale/rotation tweens. `timeline.create_shape_tween` morphs raw shapes (hints: `tween.add_hint`).
 - **Motion tween** (per-property keys, path): `timeline.create_motion_tween {frame:0}` (a one-frame span grows
-  to 24 frames), then `motion.set_key {property:x|y|scale_x|rotation|alpha|..., frame, value}`,
+  to one second; raw art, bitmaps, groups or several objects become one symbol, type set by `kind`, reported as
+  `symbol`), then `motion.set_key {property:x|y|scale_x|rotation|alpha|..., frame, value}`,
   `motion.set_ease {easing, property, frame}`, `motion.set_path {d}`, `motion.info {frame}` (shape, keys,
   eases, values). `timeline.resize_span`, `motion.split/join` retime.
 - **Eases**: preset names (`Linear`, `QuadInOut`, ... `ElasticInOut`), `{classic:-100..100}`,
@@ -94,11 +114,14 @@ Scale to the request: a looping bouncing ball is one layer, one symbol and two k
   `ease.set`. `ease.list` shows presets and saved eases; `ease.save {name}` keeps one for reuse. Vary eases
   by property group (`ease.separate`) rather than one ease on everything; overshoot sparingly.
 - **Timeline**: `timeline.insert_frame/remove_frame/insert_keyframe/insert_blank_keyframe/move_spans`,
-  `layer.new/new_folder/toggle_mask/add_motion_guide/set_parent/set_opacity/set_onion`, `scene.*`.
+  `timeline.reverse_frames`, `timeline.stagger_frames`, `timeline.convert_to_frame_by_frame {every}` (tweens to
+  keys), `timeline.next_keyframe/prev_keyframe`, `layer.new/new_folder/toggle_mask/add_motion_guide/set_parent/
+  set_opacity/set_onion`, `layer.set_effects` (colour, blend, filters on a whole layer), `scene.*`.
+- **Repetition**: `array.create` (linear, radial, grid from one selected instance), `array.create_timeline`.
 - **Rigs and depth**: `bone.add/pose/solve/set_spring/paint_weights`; `layer.set_parent` follows a parent
   layer's object; `camera.add/set` plus `layer.set_depth`/`layer.set_attached` for pans and parallax.
 - **Sound**: `sound.place {sound, layer, frame, sync}`, `sound.analyse`, `sound.lip_sync`,
-  `sound.to_keyframes` (audio to a property).
+  `sound.to_keyframes` (audio to a property), `sound.split`; `in_sec`/`out_sec` on `sound.set`/`sound.place`.
 - **Data tables**: `data.import_table` + `data.bind` drive a property from a CSV/JSON column; `data.bake`.
 - **Reuse**: `macro.run {steps:[{cmd,params}]}` runs steps as one undo step that rolls back on failure;
   `file.new_from_template`; `file.templates` lists templates.
@@ -128,19 +151,20 @@ shadow; the logo that spins in; constant-speed loops with a visible seam; every 
 
 ## 4. Save
 
-`file.save_as {path}` (path inside the write root; descriptive name such as `logo-bounce-v1.anicraft`) then
-`file.save`. Never replace the user's existing document unless asked. The headless session is lost when the
+`file.save_as {path}` (path inside the write root; descriptive name such as `logo-bounce-v1.anicraft`), later
+`file.save`, which refuses if the file changed on disk since you last saved (use a new name). Never replace the user's existing document unless asked. The headless session is lost when the
 server stops: save before finishing. Unsaved or replaced files need `confirm`, see section 0.
 
 ## 5. Show and approve (mandatory final phase)
 
 The headless session has no window, so the user cannot see the work until it is saved and the real app opens.
+(Open-window mode: the edits are already on screen; save, skip step 2 and ask.)
 
 1. **Save** the `.anicraft` in the project directory (absolute path noted); optionally also a small preview
    GIF or still beside it.
-2. **Open AniCraft on that file, detached** (release packaging: `Exec=anicraft %f`, MIME
+2. **Open AniCraft on that file, detached** (desktop entry: `Exec=anicraft %f`, MIME
    `application/x-anicraft`): `setsid anicraft /abs/path/project.anicraft >/dev/null 2>&1 &`. If the user
-   already runs AniCraft with `--control`, tell them to reload the file instead of launching a second copy.
+   already has AniCraft open, tell them to open the file there instead of launching a second copy.
    Do not leave an instance you started running unless the user wants it; close nothing they opened.
 3. **Stop and ask**: give the full path, ask the user to accept or describe changes. No final export (other
    formats, sizes, Lottie, video) before explicit acceptance. Silence or a vague reaction is not acceptance.
@@ -155,24 +179,29 @@ The headless session has no window, so the user cannot see the work until it is 
 
 | Goal | Command | Notes |
 |---|---|---|
-| Looping web graphic | `file.export_gif`, `file.export_apng`, `file.export_webp` | APNG/WebP: full colour, transparent by default (`background:false`); `loop` true/false/count |
-| Still | `file.export_png {frame, background}`, `file.export_svg {frame}` | `background:false` = transparent PNG |
+| Looping web graphic | `file.export_gif`, `file.export_apng`, `file.export_webp` | APNG/WebP: full colour, transparent by default (`background:false`); `loop` true/false/count. Above 50 fps a GIF keeps fewer frames at the same running time |
+| Still | `file.export_png {frame, background}`, `file.export_svg {frame}` | `background:false` = transparent PNG; a frame past the current scene's end is refused |
 | Frames | `file.export_png_sequence {dir}`, `file.export_svg_sequence {dir}` | writes `frame_00001.png...`; empty folder |
-| Game sprites | `file.export_sprite_sheet {path,columns,padding}` | writes a `.json` frame map beside the PNG |
-| Video | `file.export_video {path (.mp4/.webm), audio}` | needs a working ffmpeg; on the scratch machine it failed with "Unknown encoder 'libx264'" for MP4, so check the encoder or offer WebM |
-| Vector | `file.export_lottie {path}` | keyframes and Bezier eases; read `notes`/`report` for what was left out |
+| Game sprites | `file.export_sprite_sheet {path,columns,padding}` | `path` must be `.png`; writes a `.json` frame map (durations in ms) beside it |
+| Video | `file.export_video {path (.mp4/.m4v/.mov/.webm), audio, crf?, max_bitrate?}` | MP4 uses the built-in H.264/AAC encoder (no ffmpeg); WebM, 4:2:2/4:4:4 or lossless need ffmpeg with that encoder. Result says `encoder` |
+| Vector | `file.export_lottie {path}` | keyframes and Bezier eases, placed bitmaps; read `notes`/`report` for what was left out |
 | Web page | `file.export_html {path}` | one self-contained page, sound embedded |
-| All configured | `publish.settings_set`, `file.publish` | verified: with default settings it wrote only `<name>.html` next to the document |
+| All configured | `publish.settings_set`, `file.publish` | default settings wrote only `<name>.html` next to the document; a failed format makes the call a tool error |
 
 Results report `written`, `frames`, `width`, `height`: check them. Rendering is CPU only; use a small `scale`
-for drafts. Existing target: pass `confirm:true` only for files you may replace.
+for drafts. Existing target: pass `confirm:true` only for files you may replace; the source document is never
+replaced by an export.
 
 ## 7. Gotchas
 
 - Default stage is 1280x720 at 24 fps, white: set the real size before drawing.
 - `anicraft_render` defaults to 0.5 scale; pass `scale:1` to judge small type or thin strokes.
-- Out-of-range `from`/`to` does not fail loudly; read the returned `frames`.
+- Out-of-range `from`/`to` does not fail (the range is clamped); read the returned `frames`.
 - Stroke or fill drawn with `object:false` merges with raw shapes beneath it; use `object:true` for assets.
+- A Lottie exported by AniCraft from a classic tween, reopened with `file.open`, came back as a blank
+  one-frame document (`left_out`: animated groups held). Keep the `.anicraft` as the source; do not verify a
+  Lottie export that way.
+- Release notes list a known issue: legacy `.fla` import drops classic-tween easing (tweens become linear).
 - Several selected layers or a stale selection change what a command touches: `layer.select {layer}` first.
 - A document can exceed one frame's work allowance; the result then has `left_out:true` and a `warning`.
 - Real-time scripts: only a subset of ActionScript runs (timeline control); keep logic out of the animation.
