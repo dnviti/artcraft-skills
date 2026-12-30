@@ -1,12 +1,11 @@
 # PdfCraft task map (tool names and params from `tools/list` of the installed 0.22.0; ids 1-based pages, top-left points)
 
 Load schemas first: ToolSearch `select:mcp__pdfcraft__<tool>,...`, or on a `--compact` server `tool_search {name}` then
-`tool_call {name, arguments}`. Every tool except open/create/combine/batch/printers takes `doc`. Marked "(v0.23.1)":
-not in the installed 0.22.0 (`tools/list` of the official v0.23.2 binary, 217 tools).
+`tool_call {name, arguments}`. Every tool except open/create/combine/batch/printers takes `doc`.
 
 ## Session and files
 - `doc_open {path, password?}` -> {doc, pages, editable, encrypted}; `doc_create {from:"blank", pages, width, height}` |
-  `{from:"images", paths, dpi?}` | `{from:"text", text|path}` (WinAnsi only); `doc_list`; `doc_close {doc, discard_changes?}`
+  `{from:"images", paths, dpi?}` | `{from:"text", text|path}` (WinAnsi, or Inter for Latin/Greek/Cyrillic; other scripts refused); `doc_list`; `doc_close {doc, discard_changes?}`
 - `doc_save {doc, path?, full?, flatten_fill_sign?}`: with `path` = new full-rewrite file; without = in place (incremental)
 - `doc_info` (metadata, pages, bookmarks, annotations, fields, links, layers, attachments, fonts, security, repair notes)
 - `doc_set_info {key:"Title"|"Author"|"Subject"|"Keywords"|custom, value}`; `doc_initial_view`; `page_number {from,to,style,prefix}`
@@ -31,15 +30,14 @@ not in the installed 0.22.0 (`tools/list` of the official v0.23.2 binary, 217 to
 - `page_add_text {page, text, at|rect, width, font: helvetica|times|courier, size, bold, italic, color, align}`
   (editable later with `content_update`; `content_list/copy/delete`, `object_list/move`)
 - `text_edit {page, paragraph|line, text?, font, size, color, align, underline, line_spacing, dx, dy, width}`
-- `page_add_image {page, path, at|rect, ...}`, `image_edit`, `image_save`, `image_hit`
+- `page_add_image {page, path, rect}`, `image_edit`, `image_save`, `image_hit`
 - `doc_watermark {text|file, pages?, rotation, opacity, scale, behind, font_size, color, replace}`,
   `doc_background`, `doc_header_footer {header_left|center|right, footer_*, tokens <<1>> <<n>> <<Page 1 of n>>
   <<yyyy-mm-dd>> <<Bates Number#6#1#PREFIX#SUFFIX>>, shrink, replace, pages, margins}`, `doc_remove_marks {kind}`,
   `stamp_custom` / `comment_add {type:"stamp", stamp:"approved"}`
 - `link_add/edit/delete/list/open`, `links_from_urls`, `links_remove`; `bookmark_add {title, page, parent?, position?}`,
   `bookmark_list/rename/move/delete/set_page/set_style/export/import/copy`, `bookmark_from_structure`,
-  `bookmark_from_text_styles {levels}` (after `text_styles`), `bookmark_suggest {doc}` (v0.23.1: proposes a tree, apply with
-  `bookmark_import`); `attachment_add {path}` / `attachment_edit` / `attachment_delete {name}`; `layer_set`
+  `bookmark_from_text_styles {levels}` (after `text_styles`); `attachment_add {path}` / `attachment_edit` / `attachment_delete {name}`; `layer_set`
 
 ## Comments / review
 `comment_add {page, type: note|highlight|underline|strikeout|squiggly|replace|rectangle|oval|line|arrow|ink|textbox|stamp|
@@ -107,7 +105,7 @@ save), `doc_unprotect`, `doc_revisions`, `doc_open_revision`.
 ## Print production and other tools (schemas only; not exercised unless stated)
 `doc_printer_marks {trim, bleed, registration, color_bars, page_info, make_room}` (marks in the file; `doc_remove_marks kind:printer_marks`),
 `doc_fix_hairlines`, `doc_convert_colours {to: gray|rgb|cmyk}` (no ICC/press profile), `doc_backdrops`, `doc_bates_multi` (one Bates
-sequence over several files, `dry_run`), `doc_print {..., marks?, marks_weight?}` (marks: v0.23.1), `print_color_profiles`.
+sequence over several files, `dry_run`), `print_color_profiles`.
 Fonts: `text_font_files` (openly licensed faces), `text_font_import` -> `font_resource` for `text_edit`; `text_edit_layout` (measure a draft),
 `text_prepare` (make Form XObject text editable), `text_script` (super/subscript). Forms: `page_templates`, `page_template_spawn`,
 `page_template_set_hidden`, `form_focus`, `js_*`. Misc: `doc_rename`, `standards_remove_id`, `page_transition_set`, `view_reading_colors`,

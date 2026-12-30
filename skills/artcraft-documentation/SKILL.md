@@ -11,7 +11,7 @@ metadata:
 
 A documentation set is several deliverables about one system, drawn from the same verified facts. This skill sets the rules for the set (what goes where, how it reads, how dates work) and the pipeline that builds it. Each file type is made by its app skill, so load both.
 
-Written against WordCraft 0.21.0 (`wordcraft-cli 0.21.0`), VectorCraft 0.25.3 (`vectorcraft-cli 0.25.3`) and DeckCraft 0.20.0 (`deckcraft-cli 0.20.0`), checked headless in throwaway folders. Not run: the desktop launch in section 11, the app MCP tools, parallel VectorCraft workers, and `--outline-text` on SVG output.
+Written against WordCraft 0.22.0 (`wordcraft-cli 0.22.0`), VectorCraft 0.27.0 (`vectorcraft-cli 0.27.0`) and DeckCraft 0.21.0 (`deckcraft-cli 0.21.0`). The CLI commands in sections 5, 7, 9 and 10 were run headless in throwaway folders (the section 10 scan on an unmodified DeckCraft sample deck). Not run: the desktop launch in section 11, the app MCP tools, and parallel VectorCraft workers.
 
 ## 1. Routing
 
@@ -100,8 +100,8 @@ Keep intermediate files in the working folder, never in the deliverables folder.
   vectorcraft-cli run --in fig.vectorcraft --cmd document.exportForOffice --params '{"path":"fig-office.png","ppi":300,"transparent":true}'
   ```
 
-- Read the `warnings` array of every `convert` result. A font that is not installed is written in a fallback font, and the result warns about it; fix the font before you report.
-- `--outline-text` has no effect on PDF output: the file is byte-identical, and the result warns that `outlineText` was not used. Do not rely on it for PDF text.
+- Read the `warnings` array of every export (`convert` to PNG, PDF or SVG, and `document.exportForOffice`). A font that is not installed is written in a fallback font, and the export warns about it; fix the font before you report. Saving an SVG as `.vectorcraft` did not warn, so an empty list at that step proves nothing about fonts.
+- `--outline-text` writes SVG text as paths. It has no effect on PDF output: the file is byte-identical, and the result warns that `outlineText` was not used. Do not rely on it for PDF text.
 - Fix one accent colour and a small palette before drawing, and reuse them in every figure.
 - Run one VectorCraft worker at a time (parallel use was not tested).
 
@@ -118,9 +118,9 @@ The build script, the swap script, the paragraph listing and the gotchas are in 
 - Text and styles first. Then tables and figure slots together, bottom-up, from one list. Contents last. Each insertion shifts the paragraphs below it; read the numbers from the listing script, not from memory.
 - Table: `edit.goto` the paragraph it goes before, `insert.table`, then fill the cells in row order.
 - Figure: an empty slot paragraph with keep-with-next, `insert.picture` (width in points, alt text), then `references.caption` with `"position": "below"`.
-- A heading that must start a page: `para.pageBreakBefore` on that paragraph.
+- A heading that must start a page: `para.pageBreakBefore` with `{"value": true}` on that paragraph (without `value` it toggles).
 - Contents: `references.toc`, then `references.updateFields`.
-- Swap an image: `picture.change` replaces the file; then `picture.altText` sets the description again.
+- Swap an image: `picture.change` replaces the file and keeps the width and the alt text; run `picture.altText` if the new figure needs a new description.
 - Check: `wordcraft-cli validate doc.docx`, then `mkdir -p work`, `wordcraft-cli convert doc.docx work/doc-check.pdf`, `pdftoppm -r 80 -png work/doc-check.pdf work/page`, and read every page image. The check render stays in `work/` and is never delivered; the deliverable PDF waits for acceptance (section 11).
 - Change a document by editing its build script and rebuilding. The script addresses paragraphs by number, so a hand edit can shift them.
 

@@ -160,7 +160,7 @@ The headless session has no window, so the user cannot see the graph until the r
 - **Portable material for TextureCraft**: `material_export {path:"name.mcmat", graph?}` (verified on 0.5.0:
   returns `{"bytes":N,"path":...}`). `values` is rejected (`unknown field \`values\`, expected \`path\` or
   \`graph\``), so exposed-parameter values cannot be passed to this tool; set them in the graph first.
-- **Hand-off (verified 0.5.0 -> TextureCraft 0.7.3)**: both routes below gave a `.mcmat` that TextureCraft 0.7.3 `material_load {path}` loaded (headless `texturecraft-cli mcp`, after `project_new {mesh:"crate"}`):
+- **Hand-off (verified 0.5.0 -> TextureCraft 0.7.3; the `publish` route also on 0.7.4)**: both routes below gave a `.mcmat` that TextureCraft 0.7.3 `material_load {path}` loaded (headless `texturecraft-cli mcp`, after `project_new {mesh:"crate"}`):
   - `material_export {path:"via_mcp_export.mcmat"}` from a headless `materialcraft-cli mcp` session, 1254 bytes: loaded as layer 5.
   - `materialcraft-cli publish hand_off_test.sbs cli_publish.mcmat --graph hand_off_test`, 1254 bytes, same `source.sbs` inside: loaded as layer 7.
   Both have manifest `{"version":3}` and a material link to the graph with six outputs (baseColor, normal, roughness, metallic, height, ambientOcclusion). Not checked: the texture set the layer landed on and the exposed sliders. The 0.4.1 -> 0.6.1 version 2 rejection no longer applies to v3. For an older TextureCraft, export

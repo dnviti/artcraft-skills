@@ -1,13 +1,13 @@
-# CadCraft command catalogue (installed build 0.21.0, 483 commands)
+# CadCraft command catalogue (build 0.22.1, 495 commands)
 
 Always confirm with `list_commands {filter:"<text>"}`; the `params` doc is authoritative. Ids are
 AutoCAD names (aliases in brackets work in `command_line`). Handles are hex strings.
 Coordinates y up; angles degrees; unitless (you choose mm/m/in).
 
 ## Files and documents
-`new {metric?, template?}` (MCP: `new_drawing`), `open {path}`, `qsave`/`save {path?}`,
-`saveas {path, version?: 2000..2018, binary?}`, `close`, `closeall`, `document.switch {index}`,
-`document.bytes {format,version}` (base64), `script {path|data}` (.scr), `audit {fix?}`, `recover {path}`,
+`new {metric?, template?}` (MCP: `new_drawing`), `open {path}`, `qsave`/`save {path?, overwrite?}`,
+`saveas {path, version?: 2000..2018, binary?, overwrite?}`, `close`, `closeall`, `document.switch {index}`,
+`document.bytes {format,version}` (base64), `script {path|text|data}` (.scr), `audit {fix?}`, `recover {path}`, `whohas {path?}`,
 `import {path|data, at?, scale?}` (DXF/DWG or a PDF page), `pdfimport {path|data, page?, password?, at?, scale?, text?, fills?, lineweights?}`,
 `export {path, format?}` (dxf dwg svg png pdf), `purge {type?, names?}`, `undo {count?}`, `redo`, `lisp {code, inputs?}` (AutoLISP → {value, output, error?}).
 
@@ -40,27 +40,30 @@ Coordinates y up; angles degrees; unitless (you choose mm/m/in).
 
 ## Annotation
 `text {at,text,height,rotation,justify}`, `mtext {at,text,height,width,attach|justify,style,list,...}` (`\P` = paragraph),
-`dimlinear {p1,p2,at,rotation?,text?}`, `dimaligned`, `dimradius/dimdiameter {handle | center,point}`, `dimangular`,
+`justifytext {handles?,justify}`, `scaletext {handles?,base?,height|factor|match}`,
+`dimlinear {p1,p2,at,rotation?,text? | object,at}`, `dimaligned`, `dimradius/dimdiameter {handle | center,point}`, `dimangular`,
 `dimcontinue {points}`, `dimbaseline`, `qdim`, `dimedit`, `dimtedit`, `dimstyle.update`, `dimoverride`, `mleader`, `leader`,
 `hatch {points|handles, pattern, scale, angle, associative?}`, `gradient`, `hatchedit`, `table {at,rows,cols,rowHeight,colWidth,cells,title,header}`,
 `table.set/insertrow/merge/formula`, `tableexport {handle,path}`, `find {find,replace}`, `txt2mtxt`.
 
 ## Blocks and references
 `block {name,base,handles}`, `insert {name,file?,at,scale?,rotation?,attribs?,explode?}`, `attdef`, `attedit`, `wblock {path,handles,base}`,
+`attout {file,blocks?,tags?,handles?}`, `attin {file|text}`, `attsync {name|handle}`,
 `blocks.list`, `burst`, `blockreplace`, `xattach {path,at}`, `imageattach {path|data,at,scale|width}`, `xref`, `refedit`/`refclose`, `dataextraction {blocks?,tags?,combine?,file?,at?,title?}`,
 `blocklibrary {path}`, `blocklibimport {path,block?,name?}`, `blockspalette`.
 
 ## Sheets and output
-`layout.new {name,viewport?,window?}`, `layout.set {name}`, `layout.list`, `layout.copy/rename/delete`, `layout.saveas {name?,path}` (.dwt/.dwg/.dxf), `pagesetup {layout,paper,width,height,landscape,paperUnits(mm|inches),margins,scale,plotStyleTable}`,
-`mview {p1,p2,count,arrangement}`, `viewport.set {handle,scale,viewHeight,center,locked,freeze,thaw}`,
-`plot {path,layout,paper,landscape,fit,scale,center,plotArea,window,lineweights}`, `exportpdf` (same), `publish {path,layouts}`,
+`layout.new {name,viewport?: false,window?}`, `layout.set {name}`, `layout.list`, `layout.copy/rename/delete`, `layout.saveas {name?,path}` (.dwt/.dwg/.dxf), `pagesetup {layout,paper,width,height,landscape,paperUnits(mm|inches),margins,scale,plotStyleTable}`,
+`mview {p1,p2,count,arrangement}` (paper units; returns `{viewports}`), `viewport.set {handle,scale,viewHeight,center,locked,freeze,thaw}`,
+`plot {path,layout,device,paper,landscape,fit,scale,center,offset,plotArea,window,lineweights}`, `exportpdf` (same), `publish {path,layouts}`,
 `plotstyle`, `plotwindow {p1,p2}`, `stylesmanager`, `plottermanager`, `pdfbook`.
 
 ## Query
 `dist {p1,p2}`, `area {points|handle}`, `id {at}`, `list {handles}`, `measuregeom {mode,...}`, `properties`, `selectsimilar`, MCP: `inspect_drawing {entities?,limit?}`,
-`query_entities {type,layer,selected,window,crossing,limit,offset}` (active space), `find_text {contains|query,layer,window}` (active space).
+`query_entities {type,layer,selected,window,crossing,xdata,limit,offset}` (active space), `find_text {contains|query,layer,window}` (active space),
+`shapes {type?,layer?,window?}`, `loops {tolerance?}`, `usage {type?}`.
 
-## Parametric and mechanical details (new since 0.14, params from 0.21.0 `list_commands`)
+## Parametric and mechanical details (params from 0.22.1 `list_commands`)
 `geomconstraint {type: coincident|collinear|concentric|fix|parallel|perpendicular|horizontal|vertical|tangent|smooth|symmetric|equal, h1,p1?,h2?,p2?}`,
 `dimconstraint {type: linear|aligned|horizontal|vertical|angular|radius|diameter, h1,p1?,h2?,p2?, expr|value, name?}`,
 `parameters {}` (list) / `{name, expr|value}` (set, re-solves) / `{delete}` / `{name, rename}`, `autoconstrain {handles?,tolerance?}`;
@@ -78,8 +81,9 @@ Room with wall thickness, door gap and dimensions (mm, 1:50):
 7. `layer.current HATCH`; `hatch {points:[[100,100]],pattern:"ANSI31",scale:50}` (wall band)
 8. `zoom {mode:"extents"}`; `render`; fix; `save {path:"/abs/room.dxf"}`.
 
-A3 sheet at 1:50: `layout.new {name:"A3"}` -> viewport h; `pagesetup {layout:"A3",paper:"A3",landscape:true}`;
-`layout.set {name:"A3"}`; `viewport.set {handle:h,scale:"1:50",center:[3000,2000]}`; title block on layer TITLE
+A3 sheet at 1:50: `layout.new {name:"A3",viewport:false}`; `pagesetup {layout:"A3",paper:"A3",landscape:true}`;
+`layout.set {name:"A3"}`; `mview {p1:[10,10],p2:[400,277]}` -> h = `viewports[0]`;
+`viewport.set {handle:h,scale:"1:50",center:[3000,2000]}`; title block on layer TITLE
 (`table`, `text`); `plot {path:"/abs/sheet.pdf",layout:"A3"}`; check with `pdftoppm -r 60 -png sheet.pdf /abs/scratch/s`.
 
 Convert/inspect without a session: `cadcraft-cli info F`, `cadcraft-cli convert IN OUT`.

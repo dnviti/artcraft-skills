@@ -12,7 +12,7 @@ metadata:
 PhotoCraft is an open-source, Photoshop-class raster editor (layers, masks, selections, adjustment
 layers, smart objects, filters, retouching, type, shapes, paths, artboards; native `.pcraft`, also PSD,
 PNG, JPG, TIFF, WebP, EXR...). You drive it with the `photocraft` MCP server (a headless engine, or the open
-app in the 0.24 line, section 1). `photocraft-cli` from Bash is a separate standalone mode for files the user
+app, section 1). `photocraft-cli` from Bash is a separate standalone mode for files the user
 hands you (section 1). This skill says what to build, in what order, to what quality bar, and how to hand
 the result to the user.
 
@@ -26,17 +26,17 @@ brand look always wins.
 - Command ids and params by area: `references/command-catalog.md`
 - Recipes (retouch, background removal, collage, social/web export, text on photo): `references/recipes.md`
 
-Verified against the installed **PhotoCraft v0.24.6** (`photocraft-cli` run headless: handshake, tool list,
-command catalogue, file-root refusals, `render_preview`). Lines marked "documented, not run" come from
-`docs/mcp.md` at the v0.24.6 tag and were not exercised. The tool schemas and `command_list` of the running
-server win over this text.
+Verified against the installed **PhotoCraft v0.25.0** (`photocraft-cli` run headless: handshake, tool list,
+command catalogue, file-root refusals, preview, recipe steps, CLI examples). Lines marked "documented, not run"
+come from `docs/mcp.md` at the v0.25.0 tag and were not exercised. The tool schemas and `command_list` of the
+running server win over this text.
 
 ## 0. Ground rules for the tools
 
 MCP tools: `doc_new`, `doc_open`, `doc_save`, `doc_export`, `doc_export_layers`, `doc_place`,
 `doc_replace_smart_object`, `doc_export_data_sets`, `doc_import_data_sets`, `doc_inspect`, `render_preview`,
 `session_list`, `doc_select`, `doc_close`, `command_list`, `command_run`, `command_batch`, `jobs_list`,
-`jobs_cancel`, `agent_folders`: these 20 names are the whole headless `tools/list` (checked on 0.24.6 with
+`jobs_cancel`, `agent_folders`: these 20 names are the whole headless `tools/list` (checked on 0.25.0 with
 `photocraft-cli mcp --headless` and both roots set). The `ui_*` and `control_call` tools appear only on the
 bridge (`references/command-catalog.md`, "Bridge mode"; documented, not run). The tools are deferred: load
 schemas with ToolSearch (`+photocraft`, max_results 30) first.
@@ -51,9 +51,9 @@ deadline (default 600 s, max 3600): a call that overruns it stops that app's ser
 "AI agents are turned off for the Craft apps", tell the user to enable ArtCraft Launcher › Settings › AI
 agents › Let AI agents use Craft apps; never flip the switch yourself. The four tool schemas are from `craft-ai-mcp` 0.1.0's `tools/list`; routing a PhotoCraft call through it was not exercised (the launcher switch was off).
 
-- **Every action is a command.** Discover with `command_list {filter:"curves"}` (ids, labels, the
-  `params` doc, `enabled`/`disabledReason`). Never call it unfiltered: the catalogue is ~1000 commands
-  (v0.24.6: 1040 commands). The `params` doc is the truth, e.g. `{"radius":0.1..1000=1}` means optional number, default 1.
+- **Every action is a command.** Discover with `command_list {filter:"curves", compact:true}` (id, label,
+  enabled), then `command_list {id:"<id>"}` for one full row (the `params` doc, `disabledReason`). Never
+  call it unfiltered: v0.25.0 has 1133 commands (the full list was ~450 KB). The `params` doc is the truth, e.g. `{"radius":0.1..1000=1}` means optional number, default 1.
 - **Coordinates** are document pixels, origin top-left, y down. Colours `"#rrggbb"`.
 - **One history step per command**; `command_batch {steps:[{id,params}], stop_on_error}` runs in order
   (the key is `id`: a `command` key is rejected with `-32602`, unlike FigCraft's `batch`). It is not atomic
@@ -62,44 +62,52 @@ agents › Let AI agents use Craft apps; never flip the switch yourself. The fou
   {name|layer}` changes the active layer. Creation commands return the new layer id: keep ids, names
   can duplicate. `doc_inspect` lists layers top to bottom with ids, kind, bounds, opacity, masks.
 - **Long commands** (filters on big images, Content-Aware Fill, `paint.remove`, Photomerge) can run as
-  background jobs with `wait:false`: poll `jobs_list`, stop with `jobs_cancel`.
+  background jobs with `wait:false`: poll `jobs_list`, stop with `jobs_cancel`. While one runs, other edits
+  on that document are refused (`... is still running on this document`): wait for `done` before the next step.
 - **Filters need a pixel layer.** Active layer a Shape/Adjustment/Type layer gives "filters need a pixel
-  layer": select a pixel layer, rasterize (`type.rasterize`, `shape.rasterize`), or convert to a smart
+  layer": select a pixel layer, pass `"rasterize":true` to the filter (rasterizes the shape/type/fill layer
+  first, as two history steps), or convert to a smart
   object first (`layer.smartObjects.convertToSmartObject`, then filters stay editable as smart filters).
 - Programmatic commands never open dialogs; a failing command leaves the document unchanged.
 - A command can be disabled by state: `command ... is not available right now: no selection` (selection
   commands such as `select.deselect`/`select.modify.*` and `layer.layerMask.revealSelection` need one).
   `command_list` reports `enabled`/`disabledReason` per command.
+- A failed tool result also carries `structuredContent.code` (seen: `invalid_parameters`,
+  `path_not_authorized`, `file_not_found`, `command_disabled`, `unknown_command`, `budget_exceeded`).
 
 ## 1. File access: check this first (critical)
 
-**v0.24.6**: the MCP server has file access only through the roots it was started with. `--automation-read-root DIR`
-may repeat: relative paths search the roots in launch order, absolute paths must lie inside one (documented). There is
-exactly one `--automation-write-root DIR`; repeating it is a usage error (exit 2, verified). Read and write are
-independent, and relative write paths resolve under the write root only. Setup, from `docs/mcp.md` (the
-`claude mcp add` line itself was not run):
+**Since v0.25.0 `mcp` refuses to start without both roots** (usage error, exit 2), with or without `--headless`;
+only `mcp --bridge` takes none. `--automation-read-root DIR` may repeat: relative paths search the roots in launch
+order, absolute paths must lie inside one. There is still exactly one `--automation-write-root DIR`; repeating it
+is a usage error (exit 2, even with the same folder). Read and write are independent, and relative write paths
+resolve under the write root only. Setup, from `docs/mcp.md` (the `claude mcp add` line itself was not run):
 `claude mcp add --scope user photocraft -- /usr/bin/photocraft-cli mcp --headless --automation-read-root /path/to/in --automation-write-root /path/to/out`.
+A registration made for an older version with no roots, or only one, now fails to start: tell the user.
 Installing the CLI does not register the server, and sessions started before the registration do not have the roots.
-Bridge mode (`mcp --bridge`) rejects root flags; the `PHOTOCRAFT_AUTOMATION_READ_ROOT` and `PHOTOCRAFT_AUTOMATION_WRITE_ROOT`
-variables apply only to the desktop app (documented).
+Bridge mode (`mcp --bridge`) rejects root flags: the app keeps requests to its own automation folders (its root
+flags, else the agent folders in Preferences > AI Integrations). The `PHOTOCRAFT_AUTOMATION_READ_ROOT` and
+`PHOTOCRAFT_AUTOMATION_WRITE_ROOT` variables apply only to the desktop app (documented).
 
-Without `--headless`, while ArtCraft Launcher › Settings › AI agents is on (suite flag `AI-MCP`, shown by default
-since Launcher 0.21.0), plain `photocraft-cli mcp` sends calls to the open PhotoCraft window; a closed app is
-started, served headless, or refused per `--when-closed <launch|headless|error>` (documented in `docs/mcp.md`;
-not run). Scripts and disposable sessions pass `--headless`. The launcher's **Add** button writes the client entry (`ArtCraft`)
-(documented); do not edit the user's MCP config yourself. `agent_folders` returns `{read_folder, write_folder}`
-for whichever session answers (exercised headless on 0.24.6).
+Without `--headless`, while ArtCraft Launcher › Settings › AI agents is on (suite flag `AI-MCP`), plain
+`photocraft-cli mcp` can send calls to the open PhotoCraft window, only while that window's agent folders lie inside
+the given roots; otherwise it stays headless until the client restarts it. A closed app is started, served headless,
+or refused per `--when-closed <launch|headless|error>` (documented; not run). Scripts and disposable sessions pass
+`--headless`. The launcher's **Add** button writes the client entry (`ArtCraft`) (documented); do not edit the
+user's MCP config yourself. `agent_folders` returns `{read_folder, read_folders, write_folder}` for whichever
+session answers (run headless).
 
-Exercised headless on 0.24.6 (stdio JSON-RPC against a scratch root):
+Run headless on 0.25.0 (stdio JSON-RPC against scratch roots):
 
-- Write-root refusal: `doc_save {path:"/etc/x.pcraft"}` returns `automation path rejected: absolute paths must be
-  inside the automation root: <path>`.
+- Refusals: `doc_save {path:"/etc/x.pcraft"}` returns `automation path rejected: absolute paths must be inside the
+  automation root: <path>`; a read outside the read roots says `... inside an automation read root: <path>`.
 - Ambient commands: `command_run file.saveACopy` returns `uses ambient filesystem paths and is disabled; use
   capability-scoped document methods`. Use `doc_save`, `doc_export`, `doc_export_layers` instead.
-- `doc_export_layers {dir}` creates its folder and writes the layer PNGs there.
-- Documented, not run: the read-side refusals (`read authority is absent`, `inside an automation read root`),
-  `doc_save` `NotFound` and `doc_export_layers` `AlreadyExists` behaviour, and the rule that a document read from
-  outside the write root needs an explicit `doc_save {path}` first.
+- `doc_save` into a missing folder fails (`NotFound`); `doc_export_layers {dir}` creates its folder and fails
+  (`AlreadyExists`) rather than overwrite.
+- A document read from a read root needs an explicit `doc_save {path}` first (no path: `document has no path`).
+- `doc_open` of an already open file returns that document with its unsaved edits (`alreadyOpen:true`), not a
+  fresh read from disk.
 
 **A refusal is the user's permission boundary, not an error to route around.** Preflight at the start:
 `session_list` and `agent_folders`, then `doc_open`/`doc_save` on the real path. If refused, do
@@ -110,8 +118,8 @@ the launcher's agents setting on. Do not touch their config.
 
 **Standalone CLI mode** is a different job, used only when the user asks for it (batch conversion, an offline
 pipeline, a file they handed you): run `photocraft-cli` from Bash on a scratch or project copy, never on the
-original. The CLI does not restrict paths to a root (PhotoCraft `book/src/automation/cli.md`, v0.24.6), so it is not a
-fallback for a denied MCP grant.
+original. `convert`, `run` and `batch` do not restrict paths to a root (PhotoCraft `book/src/automation/cli.md`,
+v0.25.0), so they are not a fallback for a denied MCP grant.
 
 ```bash
 photocraft-cli convert /abs/work/photo.jpg /abs/work/photo.pcraft      # lossless layered project copy
@@ -123,15 +131,17 @@ photocraft-cli info /abs/work/photo.pcraft --compact                    # layer 
 photocraft-cli run --new '{"width":1920,"height":1080,"background":"#ffffff","name":"Poster"}' --cmd ... --out /abs/x.pcraft
 ```
 
-Notes (from `photocraft-cli --help` on 0.24.6; the examples above were not run in this pass): `--cmd`/`--params` pairs repeat, `--out` and `--in-place` once; `--out`
-equal to the input is refused without `--in-place`; one failed `--cmd` aborts and saves nothing; selection
-and history do not survive between runs (selection-dependent steps go in the same run); layer ids persist
-in `.pcraft`. Output flags: `--format`, `--quality 1-100` (WebP lossy only with it), `--tiff-layers`,
-`--tiff-compression`, `--metadata none|all` (from v0.22.0), `--gpu/--no-gpu`. `photocraft-cli commands
-[--json] [--filter T]` dumps the catalogue; `batch --actions F --in DIR --out DIR` and `droplet` process
-folders; `serve` speaks JSON lines. The ambient-path exports work here (`file.export.artboardsToFiles
-{dir,format,quality}` named `<document><artboard>.<ext>`). Preview files go in a temp dir, not next to the
-user's files.
+Notes (0.25.0; the first four command lines above were run): `--cmd`/`--params` pairs repeat, `--out` and
+`--in-place` once; `run --out` or `convert` output equal to the input is refused without `--in-place`; one failed
+`--cmd` aborts and saves nothing; selection and history do not survive between runs (selection-dependent steps go
+in the same run); layer ids persist in `.pcraft`. Output flags: `--format`, `--quality 1-100` (WebP lossy only with
+it), `--tiff-layers`, `--tiff-compression`, `--metadata all|none|scrub`, `--gpu/--no-gpu`; also
+`--no-system-fonts` and `--scratch-dir DIR` (from `--help`). `photocraft-cli commands` prints a per-group summary,
+`commands GROUP` or `commands ID...` lists a group or shows params (`--all`, `--filter T`, `--json`);
+`batch --actions F --in DIR --out DIR` and `droplet` process folders (not run). `serve` keeps one headless session
+on JSON lines, takes the same root flags and without them denies file access. The ambient-path exports work in `run`
+(`--cmd file.export.artboardsToFiles --params '{"dir":"/abs/out","format":"jpg","quality":8}'`, files named
+`<document><artboard>.<ext>`, `quality` 0..12 there). Preview files go in a temp dir, not next to the user's files.
 
 ## 2. Workflow
 
@@ -217,7 +227,7 @@ Scale work to the request: a one-line "brighten this" is one adjustment layer an
 | Layers | `layer.new.layer`, `layer.new.group`, `layer.duplicate`, `layer.setProps {opacity,blend,visible,fill,locked}`, `layer.moveTo`, `layer.align.*`, `layer.mergeDown`, `layer.flattenImage` |
 | Transform | `edit.transform {scaleX,scaleY,rotate,dx,dy,rect|quad|matrix}`, `edit.transform.flipHorizontal` |
 | Type/shape | `type.create`, `type.setStyle`, `shape.create` |
-| Artboards | `layer.new.artboard {preset,name}`; export boards with `doc_export_layers {dir,format,quality}` (artboards are top-level layers; `file.export.artboardsToFiles` is CLI-only) |
+| Artboards | `layer.new.artboard {preset,name}`; export per board with `file.export.artboardsToFiles` (CLI only) or duplicate + crop (section 6) |
 
 ## 5. Verify loop (mandatory)
 
@@ -226,7 +236,7 @@ After each major step:
 1. `doc_inspect` (MCP) or `photocraft-cli info FILE` (CLI): check layer names, kinds, opacity, mask
    presence, size, mode, history. Look for the active layer being the wrong one (most common error).
 2. **Look**: `render_preview {max_side:1600}` (flattened PNG, default 1024; above 2048 is an error, not clamped;
-   `max_side:0` was accepted on 0.24.6, size not measured), or in standalone CLI mode `photocraft-cli convert proj.pcraft /path/to/tmp/preview.png`
+   `max_side:0` returns the full document size, seen on an 800x600 image), or in standalone CLI mode `photocraft-cli convert proj.pcraft /path/to/tmp/preview.png`
    then Read it. Check halos on mask edges, banding, clipped highlights/blocked shadows, skin colour,
    over-sharpening, noise, stray selection fills, text legibility and position.
 3. For fine detail, preview a crop: `image.crop` is destructive on the live doc, so use an `image.duplicate`
@@ -252,11 +262,12 @@ After each major step:
 - **Flat exports** by extension: `png` (lossless, transparency), `jpg` (`quality` 1-100; photos 82-90,
   web 75-85), `webp` (`quality` => lossy, none => lossless), `tif` (`tiffLayers` to keep layers),
   `exr`, `tga`, `dds`. Exports never replace the opened file unless saved in its own PSD/PCRAFT format.
-- Many sizes: `layer.new.artboard {preset}` + `doc_export_layers {dir,format,quality}` (each artboard is
-  exported as a file; `file.export.artboardsToFiles` is disabled in MCP, CLI only); for per-layer assets the
-  same call; for resized copies run
-  `image.imageSize {width, resample:"bicubicSharper"}` on a duplicate (`image.duplicate` opens it as the
-  active document), never on the master.
+- Per-layer assets: `doc_export_layers {dir,format,quality}` (one full-canvas file per layer, groups walked).
+  It does **not** write one file per artboard. For artboards use `file.export.artboardsToFiles` (disabled in MCP,
+  CLI `run` only, on a saved `.pcraft`), or in MCP per board: `image.duplicate {mergedOnly:true}` ->
+  `image.crop` to the board's `rect` (`doc_inspect` reports `artboard.rect`) -> `doc_export` -> `doc_close`.
+- Resized copies: `image.imageSize {width, resample:"bicubicSharper"}` on a duplicate (`image.duplicate` opens
+  it as the active document), never on the master.
 - Descriptive file names (`portrait-retouched-v2.pcraft`, `hero-1600w.webp`); report absolute paths.
 - Save with `doc_save`/`doc_export` under the write root (the folder must already exist). A refusal is
   section 1's boundary: report it, do not route around it.
@@ -288,6 +299,8 @@ see the work until it is saved and the real app is opened on it.
 
 ## 8. Top gotchas (more: `references/command-catalog.md`)
 
+- A `wait:false` job locks its document until it ends; poll `jobs_list` before the next edit.
+- `doc_export_layers` exports layers, not artboards (section 6).
 - MCP file access is limited to the granted roots (section 1): on a refusal do not retry the same call and do not move to the CLI to bypass the grant; report what to grant.
 - Filters refuse non-pixel layers; adjustments/shapes/type are not pixels. Select the pixel layer first.
 - A selection feeds the next command and the next new mask/adjustment layer, which **consumes** it
@@ -302,5 +315,5 @@ see the work until it is saved and the real app is opened on it.
   what was lost. A saved JPG is not a project file.
 - A PNG opens as "Layer 0", a JPG as "Background"; `layer.layerMask.revealSelection`/`layer.removeBackground`
   turn the Background into "Layer 0". Name layers from `doc_inspect`, not from memory.
-- `render_preview` max side is 2048 (larger is an error; `0` was accepted on 0.24.6); judge detail on crops.
+- `render_preview` max side is 2048 (larger is an error; `0` means full size); judge detail on crops.
 - Do not leave test docs open: `doc_close`; never delete user files.

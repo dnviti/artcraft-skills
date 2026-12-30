@@ -1,5 +1,8 @@
 # EffectCraft recipes
 
+Key times below are for layers starting at 0; `add_keyframe` takes layer seconds unless `timeBase:"comp"`.
+Headless sessions can only touch files inside the automation roots (SKILL.md section 1).
+
 Snippets are `{command, params}` for the `batch` tool (atomic; `"$N"` = result of step N, 1-based) or
 `command_run`. Param names are from the installed docs; confirm with `command_list {filter}` if one is
 rejected. Preview after each block with `render_frame`. Work on a saved `.ecproj`, never touch source media.
@@ -39,8 +42,8 @@ rejected. Preview after each block with `render_frame`. Work on a saved `.ecproj
 ## 5. Green-screen key
 1. `file.import {paths:["/abs/greenshot.mp4"], addToComp:true}`; set comp size/fps to match (`file.interpretFootage` for fps).
 2. Garbage mask: `layer.addMask {layer, shape:"polygon", rect:[...], mode:"add"}` around the actor, feather `masks/#1/feather`.
-3. `add_effect {layer, effect:"Key Light", values:{}}` then `effect.pickColor {layer, effect:"Key Light", param:"screenColour", x, y}`
-   on a clean screen pixel (or `set_property effects/#1/screenColour "#00b140"`). Check with `view` param: 4 Screen Matte,
+3. `add_effect {layer, effect:"Key Light", values:{}}` (the instance is named `Screen Color Key`) then
+   `effect.pickColor {layer, effect:"Screen Color Key", param:"screenColour", x, y}` on a clean screen pixel (or `set_property effects/#1/screenColour "#00b140"`). Check with `view` param: 4 Screen Matte,
    then 10 Final Result. Tune `screenGain`, `screenBalance`, clip black/white; add `Advanced Spill Suppressor`, `Matte Choker`.
 4. Put the background below, colour-match the foreground (Curves/Tint), add a slight blur to the matte edge (`Refine Soft Matte`).
 5. Verify on frames with motion, fine hair/edges, and a checkerboard/contrasting background to see halos.
@@ -57,7 +60,7 @@ rejected. Preview after each block with `render_frame`. Work on a saved `.ecproj
   `renderQueue.render {wait:true}`; `ffprobe` the result.
 - **Draft**: `renderQueue.add {format:"h264", output:"/scratch/draft.mp4", resolution:"quarter", quality:"draft"}` + `renderQueue.render {wait:true}`
   in the MCP session; standalone CLI work the user asked for: `effectcraft-cli render --project /abs/x.ecproj --comp Title --out /scratch/draft.mp4 --format h264 --resolution quarter --quality draft`.
-- **HEVC / AV1 delivery** (0.26.0 renders both with the built-in software encoder): `format:"hevc"` or `"av1"`, `profile:"main"|"main10"`,
+- **HEVC / AV1 delivery** (0.27.0 renders both with the built-in software encoder): `format:"hevc"` or `"av1"`, `profile:"main"|"main10"`,
   `bitrate` or `rateControl:"quality"`; no alpha. Confirm with `renderQueue.formats` and `ffprobe` the result.
 - **Mezzanine for FilmCraft**: `format:"prores", proresProfile:"hq"` (opaque, mov) or `4444` for alpha, `audio:"auto"`.
 - **PNG sequence**: `--format png` into an empty folder (`seq_00000.png`...), `channels:"rgba"` for alpha; `tga` (24-bit, or 32-bit with alpha) and
@@ -84,4 +87,5 @@ Check `essential.templateInfo {path}` for control ids.
 ## 11. Bring in an After Effects project
 `file.importAep {path:"/abs/in.aep", dryRun:true}` returns the report of what would be lost (unmapped effects, expressions, layer features);
 only then `file.importAep {path, applySettings:true}` (add `allowLosses:true` once the user accepted the report). Effects without a counterpart arrive as
-placeholders (0.25.1 notes). Check each comp with a `render_frame {times:[...], columns:4}` contact sheet; the import itself was not exercised here (command docs and release notes).
+placeholders (0.25.1 notes). Check each comp with a `render_frame {times:[...], columns:4}` contact sheet; on 0.27.0 only a `dryRun` import of a file
+exported by EffectCraft was run, not a real After Effects project.

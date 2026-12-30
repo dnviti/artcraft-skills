@@ -14,25 +14,33 @@ TOC, footnotes, comments, track changes, equations, shapes, charts). Its native 
 (it also reads/writes .doc, .odt, .rtf, .md, .tex, .html, .txt and exports .pdf/.png). You drive it
 through the `wordcraft` MCP server; this skill says what to build, in what order, and how to verify it.
 
-Written against WordCraft 0.21.0 (installed `wordcraft-cli 0.21.0`: `tools/list`, `commands --json` and real calls in a headless throwaway session). Where a point is only
-documented in a tool schema or the release notes and was not run, it says so; on another build
+Written against WordCraft 0.22.0 (installed `wordcraft-cli 0.22.0`: `tools/list`, `commands --json` and real calls in a headless throwaway session). The open-window route was not run. Where a point is only
+documented in a tool schema, the docs or the release notes and was not run, it says so; on another build
 re-check `tools/list` and `list_commands`.
+
+**Server registration.** `wordcraft-cli mcp` needs both `--automation-read-root DIR` and
+`--automation-write-root DIR` (the same folder may be both). Registered bare as `wordcraft-cli mcp`, it
+prints `error: mcp: give both --automation-read-root DIR and --automation-write-root DIR...` on stderr,
+exits 2 before the handshake, and the client only shows "connection closed". Headless registration:
+`mcp --headless --automation-read-root DIR --automation-write-root DIR`. To work in the user's open
+window instead (0.22.0 docs, not run): the user turns on File › Options › Agents › *Let AI agents use
+this window*, and both roots are the window's agent folder (default `~/Documents/ArtCraft/Agents/WordCraft`);
+other roots give a headless session. Registration is the user's setting: tell them, do not edit it.
 
 ## 0. Tools and ground rules
 
 MCP tools (deferred: load schemas first with ToolSearch, e.g. `+wordcraft`, max_results 30):
 `new_document`, `open_document`, `save_document`, `list_documents`, `type_text`, `select_text`,
 `insert_table`, `execute`, `batch`, `list_commands`, `inspect_document`, `get_text`, `render_page`,
-`parity`, `agent_folders`, plus desktop-only `screenshot`, `click`, `key`, `ui_inspect` (they need the open
-WordCraft window with AI agents on: ArtCraft Launcher › Settings › AI agents; the headless MCP session has
-no window). `--connect HOST:PORT` is deprecated and ignored in 0.21.0.
+`parity`, `agent_folders`, plus window-only `screenshot`, `click`, `key`, `ui_inspect` (they are listed in a
+headless session too, which has no window). `--connect HOST:PORT` is deprecated and ignored.
 
 - **Everything is a command** (`execute {command, params}`, or `batch {commands:[{command,params}], keepGoing?}`;
   batch stops at the first error). Command ids are dotted: `text.insert`, `para.style`,
   `format.bold`, `insert.table`... **`type_text` is an MCP tool, not a command id**: inside `batch`
   use `text.insert`.
-- **Discover, do not guess.** `list_commands {query}` returns the full catalog (685 commands in 0.21.0,
-  ~176k chars unfiltered: always pass a narrow `query` such as `"table."`, `"para.spacing"`,
+- **Discover, do not guess.** `list_commands {query}` returns the full catalog (686 commands in 0.22.0,
+  ~185k chars unfiltered: always pass a narrow `query` such as `"table."`, `"para.spacing"`,
   `"insert.chart"`). Trust its param docs over memory; they spell out required inputs.
 - **The caret is the cursor of everything.** Commands act on the selection/caret. Positions are
   `{story:"body", path:[block, (row, cell, block)...], off: offset}`. Every command returns the new
@@ -42,7 +50,7 @@ no window). `--connect HOST:PORT` is deprecated and ignored in 0.21.0.
   `select.paragraph`, `edit.goto`.
 - `format.*` applies to the selection, or to what you type next if it is collapsed;
   `para.*` applies to the paragraph(s) of the selection.
-- Colours are `"RRGGBB"` hex **without `#`**. Sizes/spacing are in points (1 in = 72 pt; Letter
+- Colours are `"RRGGBB"` hex, without `#`. Sizes/spacing are in points (1 in = 72 pt; Letter
   is 612x792, A4 595x842).
 - Style names can be given by name or id (`"Heading 1"` or `"Heading1"`).
 - Each `type_text` / command call is one undo step; `edit.undo` / `edit.redo` / `edit.undoTo {count}`.
@@ -53,12 +61,17 @@ no window). `--connect HOST:PORT` is deprecated and ignored in 0.21.0.
   `render_page` or `save_document` to work on one document while another stays active (exercised: typing
   with `doc` into a background document marks only that one dirty). A wrong or closed id is an error
   (`no open document has id N`). With more than one open, always pass `doc`.
-- **File roots.** A server started with `--automation-read-root DIR` / `--automation-write-root DIR`
-  (headless sessions; a 0.21.0 headless session needs both roots, per `--help`) refuses other paths with `automation path rejected: outside the
-  write root ...` (exercised). That is a permission grant, not a bug: work inside those folders, or tell
+- **File roots.** The server refuses paths outside its roots with `automation path rejected: outside the
+  write root ...` or `... read root ...` (exercised). Relative paths resolve against the server's working
+  directory. That is a permission grant, not a bug: work inside those folders, or tell
   the user which root to widen. Do not switch to `wordcraft-cli` or another interface just to reach the
   refused path. `--author NAME` sets who tracked changes and comments are by (exercised: the name lands
   in `w:author` of the saved .docx).
+- **AutoCorrect is on** in a headless session (exercised): `text.newParagraph`, `type_text` or
+  `text.insert` with `paragraphs:true`, and a single typed space finish a word and can change it (`x` at a
+  paragraph start became `X`, `teh` + Enter became `the`, `dont ` became `don't `). Before writing supplied
+  wording (code, product names, lowercase starts) run `tools.autocorrect {enabled:false}`: it lasts for
+  the server process, across documents (exercised).
 - **Only the aggregated ArtCraft server?** If the `wordcraft` MCP tools above are not exposed directly
   but `craft_list_apps`, `craft_find_tools`, `craft_describe_tool` and `craft_call_tool` are (Launcher
   0.21.0, `craft-ai-mcp --stdio`), use them with `app:"wordcraft"` everywhere: `craft_find_tools
@@ -114,7 +127,7 @@ batch [
   Footer, FootnoteText, Hyperlink, TableGrid and Grid/List/Plain table styles.
 - `type_text {text, paragraphs:true}` splits `\n`-separated lines into real paragraphs in one undo
   step (otherwise `\n` is a line break inside one paragraph). Good for bulk prose; then restyle with
-  `select_text` + `para.style`. No AutoCorrect/AutoFormat runs on it.
+  `select_text` + `para.style`. Each break counts as Enter, so AutoCorrect runs (section 0).
 - Bold/italic runs: `select_text {text:"phrase"}` then `execute format.bold` (`format.italic`,
   `format.underline`, `format.color {color:"1F5C4A"}`, `format.highlight`, `format.size`, `format.font`).
   To format while typing: `format.bold`, `text.insert`, `format.bold` (toggle off).
@@ -150,8 +163,12 @@ batch [
 - **Review features**: `review.trackChanges {value:true}` before editing someone else's text;
   `review.newComment {text}` on the selection; `review.acceptAll`/`rejectAll`; `review.wordCount`.
   `get_text` returns the body text with tracked deletions omitted.
+- **Embedded files** (new in 0.22.0): `object.saveEmbedded {path}` saves the file held by the selected
+  embedded object (only the nothing-selected refusal was run).
 - **Find/replace**: `edit.replaceAll {text, with, matchCase?}` replaces every match and answers
-  `{replaced: n}`. `edit.replace` is Word's Replace button: it replaces only a match that is already
+  `{replaced: n}`. It covers body, headers, footers, notes and text boxes; with smart quotes on, a `"`
+  or `'` in `with` goes in curly (exercised); a misspelled option (`matchcase`) is an error and nothing changes;
+  a story needing over 100,000 replacements changes nothing (0.22.0 command doc). `edit.replace` is Word's Replace button: it replaces only a match that is already
   selected, then selects the next one (the first call on a bare caret replaces nothing) and answers
   `{replaced: 0|1, remaining, selected}`; loop on it or use `replaceAll`. `edit.find`.
 
@@ -179,12 +196,12 @@ spaceAfter, lineSpacing, align}}`), so every paragraph stays consistent; use `de
 - **Page**: margins 54-72 pt (`layout.margins`), A4 or Letter (`layout.size`), orientation
   `layout.orientation`; columns `layout.columns {count}`; page breaks `text.pageBreak`; sections
   `layout.break {kind:"nextPage"}` for different orientation or numbering. A new document takes the
-  paper of the system region (A4, or Letter in Letter regions; a blank document here came out Letter),
-  so always set `layout.size` to what the brief needs.
+  paper of the system region (A4, or Letter in Letter regions; headless MCP does so since 0.22.0, and
+  `WORDCRAFT_REGION=it-IT` overrides, exercised), so always set `layout.size` to what the brief needs.
 - **Fit to one page**: for a letter, resume or one-pager that spills a few lines onto page 2, run
   `layout.fitOnePage` (params `maxDeltaPt`, `stepPt`, `adjustSpacing`; documented in the 0.19.1 release notes) instead of
   shrinking fonts by hand. Exercised on 0.19.1: it brought a 2-page draft down to 1 when the overflow was small. Exercised on 0.21.0: on a document that already fits it returns the error below. It
-  errors (`The document already fits on one page.`, `no permitted typography adjustment could remove a
+  errors (`The document already fits on one page.`, `explicit page or section breaks prevent page reduction`, `no permitted typography adjustment could remove a
   page`, `content on the final page exceeds limits for aesthetic page reduction`) when it cannot: then
   cut text or change margins. It adjusts type and spacing, so `inspect_document` and render the page
   after it.
@@ -237,7 +254,7 @@ After each major step:
 ## 6. Save and export
 
 - `save_document {path}`: format from the extension: `.docx` (native, default choice), `.pdf`,
-  `.odt`, `.rtf`, `.html`, `.md`, `.tex`, `.txt`, `.png` (page image). Omit `path` to save in place
+  `.odt`, `.rtf`, `.html`, `.md`, `.tex`, `.txt`, `.xml` (Word Flat OPC), `.png` (page image). Omit `path` to save in place
   (only if opened from a file; on a never-saved document it answers `{saved:false}` without an error,
   so check the reply). Also `file.saveAs`, `file.exportPdf {path, strict?, markup?}`,
   `file.exportPng {path, page, scale}`, `file.save {password}` for encryption. `strict:true`
@@ -250,14 +267,19 @@ After each major step:
 - Save to a temp dir for experiments; never leave test files around.
 - Do the PDF export only after the user accepted the document (or when they asked for the PDF
   together with the document: still show the .docx first).
-- Standalone `wordcraft-cli` (0.21.0 `--help`) is for work the user asked for or authorized outside the
+- Standalone `wordcraft-cli` (0.22.0 `--help`) is for work the user asked for or authorized outside the
   MCP session, in a scratch directory (never as a way around an MCP path refusal, see section 0): `convert in.docx out.pdf
   [--strict] [--markup] [--update-fields]`, `render in.docx out.png [--page N] [--scale S] [--strict]`,
-  `info|text|inspect <file>`, and `run [--file F | --template T] [--script FILE|-]
+  `info|text|inspect <file>` (`text --include-stories` adds headers, footers
+  and comments under `[header 1]`-style labels), and `run [--file F | --template T] [--script FILE|-]
   [--cmd 'id={json}'...] [--save OUT] [--author NAME]`. Exercised: `render --strict`,
-  `convert --strict --markup`, `run --template blank --cmd ... --author NAME --save out.docx`. A
+  `convert --strict --markup`, `run --template blank --cmd ... --save out.docx`. Exit status (0.22.0,
+  changed): 0 success; 1 failed command, strict refusal or `validate` verdict other than PASS (FAIL,
+  INCOMPLETE, unreadable file); 2 usage error, including an unknown `--template` or `--cmd` params that are
+  not a JSON object. A failing command saves nothing. A
   `--script` JSON file is `{"template":"letter","commands":[{"command":"text.insert","params":{"text":"..."}}],"save":["a.docx","a.pdf"]}`
-  and saves several formats in one run. Exercised on 0.21.0: the script's `save` list plus a repeated `--save` wrote every output in one run; `validate <file>` exits 0 on a good file; `convert` to `.md`, `render` to `.png`, and `convert --strict` to `.pdf` all succeeded, and `pdftoppm` rendered the PDF. `convert --update-fields` is in `--help` only (not run).
+  and saves several formats in one run (exercised, with an extra `--save`). `convert --update-fields`
+  refreshes fields before saving (run; the refreshed values were not checked).
 
 ## 7. Top gotchas
 
@@ -265,9 +287,9 @@ After each major step:
   break unless `paragraphs:true`.
 - In `batch`, ids are command ids (`text.insert`), not tool names (`type_text` fails with "unknown command").
 - `styles.modify` `para.lineSpacing` takes `rule` as `multiple`, `atLeast` or `exactly`; `"auto"` is rejected (`unknown variant auto`). Exercised: `{rule:"multiple", value:1.1}`.
-- Paragraph and character parameters are strict: an unknown key errors (`unknown field after`). Use `spaceBefore`/`spaceAfter` in `para`. `format.font` takes `name` (`{font}` is rejected); `styles.modify` `chr` takes `font`. Exercised.
+- `format.set`, `para.set` and `styles.modify` are strict: an unknown key errors (`unknown field`), and their paragraph spacing is `spaceBefore`/`spaceAfter`. `para.spacing` instead takes `{before, after}` and silently ignores unknown keys. `format.font` takes `name` (`{font}` is rejected); `styles.modify` `chr` takes `font`. Exercised.
 - `para.numbering {kind:"numbered"}` switches the style to `ListParagraph`; `{off:true}` restores `Normal`. Exercised.
-- `para.pageBreakBefore {value:true}` sets the property; `{}` writes it off. Deleting the paragraph before a block with `pageBreakBefore` (select the range from its start to the next block's start, then `text.delete`) dropped that property on the following block (exercised). Set it again after any delete and check the saved .docx.
+- `para.pageBreakBefore` and `para.keepNext` without `value` toggle (exercised): always pass `{value:true}` or `{value:false}`. Deleting the paragraph before a block with `pageBreakBefore` (select the range from its start to the next block's start, then `text.delete`) dropped that property on the following block (exercised). Set it again after any delete and check the saved .docx.
 - Table cell addresses are `{story:"body", path:[tbl,row,col,0], off}`, and `off` counts UTF-8 bytes: an offset inside a multibyte character snaps before it (exercised: `off:4` inside `é` left the caret at 3).
 - Header row: select the cells, then `table.shading {color}` and `format.bold {value:true}` (exercised: both cells shaded and bold in the .docx).
 - Code lines: `styles.create {name, basedOn:"Normal"}`, then `para.shading {color, paragraph:true}` on the paragraph (exercised: `w:shd` fill present).
@@ -279,7 +301,7 @@ After each major step:
 - `table.shading`, `table.cellAlign` etc. act on the selected cell(s): select the table/column first.
 - `insert.table` leaves a trailing empty paragraph after the table; reuse it or delete it, do not
   stack empty paragraphs as spacing.
-- Colours have no `#`. `format.color {color:"auto"}` resets.
+- Colours are `RRGGBB` (`format.color` also takes `#RRGGBB`, exercised). `format.color {color:"auto"}` resets.
 - `list_commands` with no filter overflows the output; always filter.
 - Header/footer editing moves the caret into that story: `insert.closeHeader` afterwards.
 - The TOC and fields do not auto-update: `references.updateToc`, `references.updateFields`.
@@ -291,8 +313,9 @@ After each major step:
 
 ## 8. Show and approve (mandatory final phase)
 
-Every document ends here, after the verify loop. The headless `wordcraft` MCP session has no
-window, so the user cannot see the document until you save it and open the real app on it.
+Every document ends here, after the verify loop. A headless `wordcraft` MCP session has no
+window, so the user cannot see the document until you save it and open the real app on it (in the
+open-window route the user already sees it: still save, then ask).
 
 1. **Save** the document as `.docx` with `save_document {path}` into the project directory (the
    current working directory) or the path the user named, with a descriptive name. Note the full

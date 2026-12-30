@@ -9,8 +9,8 @@ metadata:
 
 # LightCraft photos
 
-LightCraft is an open-source (alpha; this skill is verified against v0.23.0, release notes at
-github.com/storytold/lightcraft/releases/tag/v0.23.0 and the installed `lightcraft-cli` 0.23.0 from the RPM),
+LightCraft is an open-source (alpha; this skill is verified against v0.24.0, release notes at
+github.com/storytold/lightcraft/releases/tag/v0.24.0 and the installed `lightcraft-cli` 0.24.0 from the RPM),
 non-destructive photo library and raw developer: library
 (albums, folders, stacks, ratings, flags, labels, keywords, smart search), develop (light, colour,
 curves, grading, detail, optics, geometry, masks, spots, lens blur), presets/profiles, merge (HDR, panorama),
@@ -31,12 +31,12 @@ chooses between, and a viewer who did not develop them. The photographer's own l
 
 ## 0. Ground rules for the tools
 
-MCP tools (names as `mcp__lightcraft__<tool>`, 16 in `tools/list` of 0.23.0): helpers `import`, `query_photos`,
+MCP tools (names as `mcp__lightcraft__<tool>`, 16 in `tools/list` of 0.24.0): helpers `import`, `query_photos`,
 `select_photos`, `list_controls`, `get_develop`, `set_develop`, `apply_preset`, `crop`, `render_preview`,
-`render_photo`, `export`, `doc_inspect`, `agent_folders`, and the generic `command_list`, `command_run`,
-`command_batch`. The 0.22.0 names `list_commands` and `run_command` are kept as aliases (release notes, #5044;
-alias calls not run). Neither mode of `lightcraft-cli mcp` (default or `--compact`) listed any `cmd_<id>` tool in
-0.23.0, so use `command_run`. `--compact` is the default now (still accepted). All tools are deferred: load the
+`render_photo`, `export`, `doc_inspect`, `agent_folders`, and the generic `command_list`, `command_run {id,
+params}` (the key is `id`; `command` is refused), `command_batch {steps:[{id,params}]}`. The 0.22.0 names
+`list_commands` and `run_command` still answer as aliases. The default and `--compact` list no `cmd_<id>` tool, so
+use `command_run`; `--command-tools` adds one per command (503 tools). All tools may be deferred: load the
 schemas you need with ToolSearch (`select:mcp__lightcraft__command_run,mcp__lightcraft__command_list,...`
 or query `+lightcraft`, max_results 30) before calling them.
 
@@ -50,33 +50,36 @@ or query `+lightcraft`, max_results 30) before calling them.
   was not exercised here (switch off).
 - **Discover before guessing.** `command_list {filter:"mask."}` (or `"keyword."`, `"album."`,
   `"export."`) returns id, label, `params` doc, `enabled`/`disabled_reason`. Never call it unfiltered
-  (434 commands in 0.23.0). The `params` doc is authoritative; the installed build can differ from docs.
+  (487 commands in 0.24.0). The `params` doc is authoritative; the installed build can differ from docs.
 - **Photos are integer ids.** Most develop commands act on the **active** photo (`select_photos
   {ids, active}`); `set_develop`/`crop`/`export` with an explicit `id` make that photo active and
   replace the selection. `get_develop`, `render_photo`, `render_preview` don't change the selection.
 - **Coordinates** (crop rects, mask points, strokes) are normalised 0..1, origin top-left.
 - **Edits are undoable** (`edit.undo`/`edit.redo`, `history.list`); a slider burst is one step.
 - Failures come back as `isError:true` with a readable message; a failed command changes nothing.
-  Params are strict: unknown or malformed values are errors (e.g. `crop.aspect` wants `"16x9"`, not
-  `"16:9"`; `develop.treatment` takes `{bw:true}`; a wrong key like `treatment` is *ignored* and can
-  toggle instead, so read back with `get_develop`).
+  Malformed values are errors (e.g. `crop.aspect` wants `"16x9"`, not `"16:9"`; an unknown control id or
+  filter field is refused), but many commands *ignore* an unknown param key: `develop.treatment
+  {treatment:true}` toggles instead of setting (it takes `{bw:true}`). Read back with `get_develop`.
 - Long operations (export of many photos, merge, previews) block in headless mode: pass sensible
   batches, and check `activity.list` when a desktop app is attached.
 
 ## 1. Library, persistence and file access: check this first (critical)
 
-Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp` (no `--library`; `--compact` is the default in 0.23.0).
-- **Where tool calls go (0.23.0 `mcp --help`, documented, not run here: no window was opened).** While the open
+Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp` (no `--library`; `--compact` is the default since 0.23.0).
+- **Where tool calls go (0.24.0 `mcp --help`; the window route was not run: no window was opened).** While the open
   LightCraft window accepts agents (Settings › AI Agents), each tool call goes to that window, found without a port
   or token. Otherwise, or with `--headless`, `--demo`, `--library` or file arguments, calls go to an in-process
   session without a window. `--when-closed launch|headless|error` (Settings › AI Agents › When LightCraft is closed)
   decides while the app is closed.
-- **Upgrading a library is one-way (0.23.0 release notes, documented, not run).** Once 0.23.0 has upgraded a library,
-  0.22.0 and earlier refuse to open it. The desktop app keeps a copy of the old library files beside it as a way
-  back, but changes made after the upgrade are not in that copy; the web version keeps none. Ask before opening a
-  user's library with 0.23.0. Photos edited before the upgrade keep their look; `Photo ▸ Update to Current Process`
-  moves them to the new tone curves, Whites, brush Flow and Feather and Apple ProRAW rendering (documented, not run).
-Findings from the installed build (0.22.0 probes on disposable libraries):
+- **Upgrading a library is one-way (0.24.0 release notes; the upgrade itself was not run).** 0.24.0 upgrades the
+  catalog from format 17 to 30 (new libraries are written as 30) and 0.23.0 and earlier then refuse to open it. The
+  desktop app backs up the old catalog files in the library folder first (changes made afterwards are not in the
+  backup; the web version keeps none). Ask before opening a user's older library with 0.24.0, and have them back it
+  up with `prefs.json`. Photos edited earlier keep their look; `develop.updateProcess {ids}` (Photo ▸ Update to
+  Current Process) moves them to the new rendering (Exposure on JPEG/PNG/TIFF no longer clips highlights; new
+  Highlights, colour mixer, grading and imported camera profile behaviour), so their look can change: ask first.
+
+Findings from the installed build (0.24.0 probes on disposable libraries):
 
 - **Headless without `--library`** (no window accepting agents, or `--headless`) is an in-memory session
   (`library.info` -> `"persistent": false`). Imports,
@@ -85,28 +88,27 @@ Findings from the installed build (0.22.0 probes on disposable libraries):
 - **Persistent work needs a library directory**: `lightcraft-cli run --library DIR ...` (CLI route,
   below) or an MCP started with `--library DIR`. A library is a folder with `catalog.snap`,
   `catalog.log` (append-only edit log), `prefs.json`, thumbnails; it **references** the photo files
-  in place (`import mode:add`, the default). The app's default library is `~/Pictures/LightCraft
-  Library` (seeded with demo photos on first launch). **Never create or touch libraries the user did
+  in place (`import mode:add`, the default). The app's default library is `LightCraft Library` in the Pictures
+  folder (seeded with demo photos on first launch). **Never create or touch libraries the user did
   not ask for**: ask where the library should live, or whether the user already has one
   (`~/Pictures/LightCraft Library`, or the last one the app opened). Tests and scratch work use a
   library in a temp dir.
 - **A library can be open in one process only** (lock file). With an MCP started with `--library DIR`, a
-  `lightcraft-cli run --library DIR` failed with "This library is already open in lightcraft-cli 0.22.0 (process N
+  `lightcraft-cli run --library DIR` fails with "This library is already open in lightcraft-cli 0.24.0 (process N
   on this computer). Close it there first." So an MCP session started with `--library` blocks the CLI and the
-  desktop app on that library, and the other way round. To work with a library the app has open, the MCP/CLI
-  connects to the open window (see "Where tool calls go" above; 0.23.0 `--connect` is still accepted, documented,
-  not run). 0.22 writes a library only to the folder it was opened from (release notes).
-- **File access**: `agent_folders` (new in 0.23.0) reports `read_folder` (default `~/Documents/ArtCraft/Agents/LightCraft`)
+  desktop app on that library, and the other way round. To share a library, have the app open it and connect the
+  MCP/CLI to that window (see "Where tool calls go" above, or `lightcraft --control PORT` + `--connect`; not run).
+- **File access**: `agent_folders` (since 0.23.0) reports `read_folder` (default `~/Documents/ArtCraft/Agents/LightCraft`)
   and `write_folder`, with `"confined": false`: LightCraft does not restrict agents to those folders yet, so open from
   `read_folder` and save to `write_folder` yourself. Any path the OS user can read or
   write works (imports, `export path`, `dir`). Writes outside what the user can write give an OS
-  "Permission denied". `export` refuses to overwrite a catalogued original or its XMP sidecar (`export.checkTarget`,
-  0.15 finding, not re-run). Relative paths resolve against the server's working directory: always pass absolute paths.
+  "Permission denied". `export` and `render_photo` refuse to write over a catalogued original (`export.checkTarget`).
+  Relative paths resolve against the server's working directory: always pass absolute paths.
   If the MCP client or host denies a path (a permission or sandbox grant), that is the user's boundary: use a
   permitted folder and tell the user once. Do not switch to `lightcraft-cli` or another interface only to get
   around a refused grant. The CLI route below is for persistence the user wants, or standalone shell work they asked for.
-- Headless runs write nothing in `~/.config` or `~/.cache` (re-verified on 0.22.0: no file there changed after
-  `run --demo`, `run --library` and `mcp` probes); settings folders only come from the desktop app
+- Headless runs write no LightCraft files in `~/.config` or `~/.cache` (0.24.0, `run` and `mcp --headless` probes
+  with a redirected home; a GPU driver shader cache can appear); settings folders only come from the desktop app
   (`LIGHTCRAFT_CONFIG_DIR` relocates it).
 - **XMP sidecars** are the only thing written next to originals, and only if auto-write is on
   (`library.xmpPreferences {autoWrite}`, off by default in a fresh library) or on request
@@ -135,8 +137,9 @@ library at all (good for "just develop this raw").
    folder, which library, what output size/format, what must not change. Ask only what you cannot infer.
 2. **Safe start**: originals are never modified by develop; still, never import with `mode:move`
    (it removes the originals after copying) or `copy` unless the user asked for that, and never
-   `photo.rename` (renames files on disk) or `photo.deletePermanently` / `library.emptyRecentlyDeleted`
-   without explicit consent. `photo.delete` only moves to Recently Deleted (reversible).
+   `photo.rename` (renames files on disk), `photo.trashFiles` (moves the originals to the system Trash at once,
+   no confirmation), `photo.deletePermanently` or `library.emptyRecentlyDeleted` without explicit consent.
+   `photo.delete` only moves to Recently Deleted (reversible).
 3. **Organise first** (sections 3 and recipe 1), **develop second** (section 4), **export last**.
 4. **Look options** before syncing a creative develop (skip for corrective edits, library-only jobs or a
    given look): name a **reference outside photo apps** (a painter's palette, a faded postcard, the real
@@ -173,7 +176,8 @@ Scale the work: "brighten this photo" is `set_develop` + a preview, not a librar
   smart albums via `album.createSmart` + `album.setRules` (`album.ruleFields` lists fields).
 - **Search/filter** (`query_photos {filter}`, or `library.filter`, which changes the app view):
   `{rating:3, ratingOp:"atLeast"|"exactly"|"atMost", flag:"pick", label, keyword, camera, lens,
-  edited, kind, date, text}`. Note `minRating` is *not* a filter key (silently ignored). `text` takes
+  edited, kind, date, text, missing}` (`missing:"caption"|"keywords"|"gps"|...` finds blank metadata). Unknown keys
+  such as `minRating` are an error that lists the valid ones. `text` takes
   the field syntax: `rating:>3 flag:pick iso:>800 camera:x2 date:2026-04 keyword:mountains
   person:"Jane Doe"`. `limit`/`offset` page the result (default 200).
 - **Source/sort**: `library.source {kind:all|picks|recentlyAdded|album|libraryFolder|missing, id}`,
@@ -198,14 +202,14 @@ Order of operations (matches how the pipeline reads best and avoids fighting you
    `crop {reset:true}`.
 2. **Profile/camera look** (`develop.profile {id:"lc.vivid"}`, amount `profile.amount`), then
    **white balance** (`develop.wb {mode:"auto"|"asShot"|"daylight"|..., temp, tint}`; neutralise casts
-   before stylising).
-3. **Tone**: `develop.auto` is a starting point (it can over-push: it gave contrast 68 on a plain
-   gradient), then exposure, highlights/shadows, whites/blacks. Recover blown highlights with
+   before stylising; `develop.wbSample {x,y}` reads a spot's RGB percentages before `develop.wbPick`).
+3. **Tone**: `develop.auto` is a starting point (it can over-push: contrast 68 on a demo photo;
+   `develop.autoFix {ids}` also removes a clear colour cast), then exposure, highlights/shadows, whites/blacks. Recover blown highlights with
    negative `light.highlights` (edge-aware, no halos) rather than lowering exposure.
 4. **Colour**: vibrance before saturation (vibrance protects skin); targeted work with the 8-band
    `mixer.*`; looks with `grading.*` (shadows/midtones/highlights wheels) or a preset at a reduced
    `amount` (presets scale 0..200 %: `apply_preset {preset:"lc.teal-orange", amount:60}`). Since 0.19 a preset
-   changes only the settings it names (a `light.exposure` of 0.9 survived `lc.cinematic` at 60 % in a 0.22.0
+   changes only the settings it names (a `light.exposure` of 0.9 survived `lc.cinematic` at 60 % in a 0.24.0
    probe) and, per the 0.22 notes, Amount also blends curves, fades, profiles and switches.
 5. **Local**: masks (`mask.add {kind:"linear|radial|brush|sky|subject|background|luminanceRange|
    colorRange"}` then `mask.adjust {id, values:{exposure,...}}`; combine with `mask.addComponent {op:
@@ -272,12 +276,15 @@ After each major step:
   - Archive/hand-off to other apps: `format:"original"` (copy + XMP sidecar with the edits), `dng`
     (raw as DNG with edits embedded), `rendereddng` (baked 16-bit float DNG), `psd` (flat).
   - Default size when none is given is long edge 3000; `longEdge:0` is full resolution; `dontEnlarge`
-    defaults to true. `limitKb` fits a JPEG under a size. Presets: `export.presets` (0.22.0 lists "JPEG
+    defaults to true. `limitKb` fits a JPEG under a size. Presets: `export.presets` (0.24.0 lists "JPEG
     (Small)" 2048 q85, "JPEG (Large)" full q92, "Original + Settings", "DNG", "Instagram Feed", "Instagram Story / Reel",
     "Web / Portfolio", "Full Resolution Master"). 0.22 notes: Lanczos-3 downscale and a Gaussian luma unsharp mask for crisper exports.
   - Batch: `dir` with `naming:"{name}-web"` (tokens `{name} {seq:3} {date:%Y%m%d} {title} {camera}
     {rating}`...), `conflict:"unique"` (default) | `overwrite` | `skip`. Result lists every file with
     size and dimensions: report absolute paths.
+  - A single `path` needs exactly one photo and, since 0.24.0, follows `conflict` too: by default an existing file
+    is kept and `name-2.ext` is written (`overwrite` replaces it, `skip` returns `{skipped}`). Read `files[].path`.
+    `render_photo {path}` still overwrites.
   - `export.contactSheet {path, paper:"a4", columns, rows, captions}` for a PDF proof sheet;
     `print.set` / `print.layout.autoLayout` / `print.exportPdf` for print layouts.
   - HDR-edited photos (`develop.hdr`): `hdr:true` for gain-map JPEG / PQ AVIF.
@@ -339,8 +346,8 @@ so the user cannot see the work until the real app opens the library it was save
   has a built-in denoiser (`denoise.status` -> `builtin`), so no download is needed for it.
 - `edit.undo` undoes the last action of any kind (ratings, metadata, albums, crop, develop): check the
   undo label in `doc_inspect` before undoing.
-- `photo.moveToFolder`, `folder.create`, `photo.duplicate`, `photo.rename` and merges write to disk
-  next to the originals: only on request.
-- Unknown param keys are ignored by some commands and errors in others: read values back.
+- `photo.moveToFolder`, `folder.create`, `photo.duplicate`, `photo.rename`, `photo.editExternal` (writes
+  `<name>-Edit.tif`/`.psd` copies for PhotoCraft) and merges write to disk next to the originals: only on request.
+- Unknown param keys are silently ignored by many commands: read values back.
 - Preview size caps at 4096; judge sharpening/noise from an export crop at 100 %.
 - Do not leave test libraries or exports around; never delete user photos or libraries.

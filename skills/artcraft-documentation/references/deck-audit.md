@@ -2,7 +2,7 @@
 
 Use this when a deck was merged from several sources and repeats content. The order is: scan (read-only), decide, edit a copy, then verify the copy against the original.
 
-Verified headless with `deckcraft-cli` 0.20.0 and the Python 3 standard library, on a DeckCraft sample deck and on a copy in which the first shape of slide 1 was copied onto slide 1 and slide 2. The scan writes nothing.
+Verified headless with `deckcraft-cli` 0.21.0 and the Python 3 standard library, on a DeckCraft sample deck and on a copy in which the first shape of slide 1 was copied onto slide 1 and slide 2. The scan writes nothing.
 
 ## 1. Scan
 
@@ -89,7 +89,7 @@ Before you delete a slide, check the slide list with `deckcraft-cli info deck.pp
 ## 3. Edit a copy and verify
 
 1. Copy the file you will edit and leave the original alone. Keep its extension: `cp deck.pptx work.pptx`, or `cp deck.deckcraft work.deckcraft` for a project.
-2. Delete from the copy and save to a new file, with the app's commands, not in the XML. Slide indices start at 0. Verified on a DeckCraft sample saved as `.pptx`: 8 slides become 7, and the original stays at 8. A `.deckcraft` project takes the same command with `--in work.deckcraft` (verified earlier on a sample project):
+2. Delete from the copy and save to a new file, with the app's commands, not in the XML. Slide indices start at 0. Verified on a DeckCraft sample saved as `.pptx`: 8 slides become 7, and the original stays at 8. A `.deckcraft` project takes the same command with `--in work.deckcraft` (verified on a sample project):
 
    ```bash
    deckcraft-cli run --in work.pptx --cmd 'slide.delete={"index": 4}' --save deck-clean.pptx
