@@ -16,7 +16,7 @@ non-destructive photo library and raw developer: library
 curves, grading, detail, optics, geometry, masks, spots, lens blur), presets/profiles, merge (HDR, panorama),
 export (JPEG, PNG, TIFF, WebP, AVIF, JPEG XL, PSD flat, DNG, original + XMP), contact sheets, print
 layouts, slideshows. Edits are a list of settings stored in the *library catalog*; the original files
-are never rewritten. You drive it with the `lightcraft` MCP server (headless engine) or, when the user has
+are never rewritten. You drive it with the `lightcraft` MCP server (headless, or the open window: section 1) or, when the user has
 asked for standalone shell work or a persistent library, with `lightcraft-cli` from Bash. This skill says what
 to do, in what order, and how to hand the result to the user.
 
@@ -66,11 +66,14 @@ or query `+lightcraft`, max_results 30) before calling them.
 ## 1. Library, persistence and file access: check this first (critical)
 
 Default registration: `claude mcp add --scope user lightcraft -- /usr/bin/lightcraft-cli mcp` (no `--library`; `--compact` is the default since 0.23.0).
-- **Where tool calls go (0.24.0 `mcp --help`; the window route was not run: no window was opened).** While the open
+- **Where tool calls go (0.24.0 `lightcraft-cli --help`; the window route was not run: no window was opened).** While the open
   LightCraft window accepts agents (Settings › AI Agents), each tool call goes to that window, found without a port
   or token. Otherwise, or with `--headless`, `--demo`, `--library` or file arguments, calls go to an in-process
   session without a window. `--when-closed launch|headless|error` (Settings › AI Agents › When LightCraft is closed)
   decides while the app is closed.
+  In the window the library is the user's own: call `library.info` and `doc_inspect` before the first edit, and ask
+  before changing photos you did not import. Register with `--headless` or `--library DIR` for a separate session.
+  Never change the AI Agents setting yourself.
 - **Upgrading a library is one-way (0.24.0 release notes; the upgrade itself was not run).** 0.24.0 upgrades the
   catalog from format 17 to 30 (new libraries are written as 30) and 0.23.0 and earlier then refuse to open it. The
   desktop app backs up the old catalog files in the library folder first (changes made afterwards are not in the
@@ -295,8 +298,9 @@ After each major step:
 
 ## 7. Show and approve (mandatory final phase)
 
-Every task ends here, after the verify loop and before final exports. The MCP/CLI session is headless,
-so the user cannot see the work until the real app opens the library it was saved in.
+Every task ends here, after the verify loop and before final exports. A session without a window (`--headless`,
+`--library`, or no window accepting agents) shows the user nothing until the real app opens the library it was
+saved in. If the calls went to the open window, the edits are already there: skip steps 1-2 and ask.
 
 1. **Save to a library the app can open**: the edits must live in a persistent library (the user's own
    library when they asked for the work to be done there, otherwise a project library at a descriptive

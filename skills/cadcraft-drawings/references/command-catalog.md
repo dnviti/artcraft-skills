@@ -78,7 +78,7 @@ Room with wall thickness, door gap and dimensions (mm, 1:50):
 4. `dimstyle {name:"ARCH-50",scale:50,textHeight:2.5,arrowSize:2.5,extOffset:1,extExtend:1.5,textGap:1,decimals:0,current:true}`
 5. `layer.current DIM`; `dimlinear {p1:[0,0],p2:[6000,0],at:[3000,-700]}`; same for the vertical side
 6. `layer.current TEXT`; `mtext {at:[300,3700],text:"LIVING ROOM\\P24.0 m2",height:125,width:2500}`
-7. `layer.current HATCH`; `hatch {points:[[100,100]],pattern:"ANSI31",scale:50}` (wall band)
+7. `layer.current HATCH`; `hatch {points:[[-100,-100]],pattern:"ANSI31",scale:50}` (wall band, between the two outlines)
 8. `zoom {mode:"extents"}`; `render`; fix; `save {path:"/abs/room.dxf"}`.
 
 A3 sheet at 1:50: `layout.new {name:"A3",viewport:false}`; `pagesetup {layout:"A3",paper:"A3",landscape:true}`;

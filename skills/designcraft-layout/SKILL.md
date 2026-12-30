@@ -13,7 +13,7 @@ DesignCraft is an open-source page-layout app in the InDesign mould: spreads and
 pages, text frames threaded into stories, paragraph/character/object styles, swatches (RGB, CMYK,
 spot), tables, footnotes, TOC and index, links, bleed and slug, preflight, PDF/X export, IDML
 and InDesign (.indd) import. Native format `.designcraft`. You drive it with the `designcraft`
-MCP server (headless engine) or with `designcraft-cli` from Bash. This skill says what to build,
+MCP server (headless, or the open window: section 1) or with `designcraft-cli` from Bash. This skill says what to build,
 in what order, to what quality bar, and how to hand the result to the user.
 
 **Pages should look edited, not generated.** The path of least resistance is the template brochure:

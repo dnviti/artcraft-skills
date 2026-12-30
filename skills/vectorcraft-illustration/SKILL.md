@@ -77,7 +77,8 @@ yourself. The gateway's four tool schemas are from `craft-ai-mcp` 0.1.0; a Vecto
 - **Colours**: `"#rrggbb"`, `[r,g,b]` 0..1, `{c,m,y,k}`, `{gray}`, `{swatch:"name"}`, or gradient
   `{gradient:{kind:"linear|radial|freeform",angle,stops:[{offset,color,opacity}]}}`.
 - Headless = no window; `render_preview` shows the artboard. Desktop-only tools error without the window
-  (`ui_inspect needs the open VectorCraft window: open VectorCraft with AI agents on (ArtCraft Launcher › Settings › AI agents) and run `vectorcraft-cli mcp` without --headless`), as do `ui:true` commands
+  (`ui_inspect` needs the open VectorCraft window with agents allowed, see File access below, and
+  `vectorcraft-cli mcp` without `--headless` or automation roots), as do `ui:true` commands
   such as `view.zoomIn` (the error names the command).
 - **File access**: `vectorcraft-cli mcp` sends every call to the open VectorCraft window when AI agents may
   use it: Edit › Preferences › AI Integrations with **Let AI agents use this window** (off by default) and
@@ -90,7 +91,7 @@ yourself. The gateway's four tool schemas are from `craft-ai-mcp` 0.1.0; a Vecto
   (`agent_folders` returns `unrestricted:true` and null folders; save/export to any writable path, relative
   paths resolve from the server's working folder). `--automation-read-root DIR`/`--automation-write-root DIR`
   (both repeatable here; unlike PhotoCraft's single write root) confine the session, and a kind left out grants
-  none of it (they imply `--headless`). Then pass **absolute paths inside a root**: relative ones are refused,
+  none of it (they imply `--headless`). Then pass **absolute paths inside a root**: relative ones resolve from the server's working folder and are refused when that is outside the root,
   and a path outside the read root is refused with
   `open_file: automation path rejected: outside the read root <root>: <path>` (the write-side message says
   `write root`; with no write root: `write authority is absent`). That refusal is the user's boundary: do not retry the same path and do not reach the files
@@ -318,7 +319,7 @@ the artwork until it is saved and the real app is opened on it.
   `select.set {ids}` or pass `ids`.
 - Pathfinder order is z-order: `minusFront` removes the top objects from the bottom one.
 - `type.createOutlines`, `object.path.outlineStroke` and `object.path.offsetPath` reject `ids`: `select.set` first.
-- Pass absolute paths: relative ones are refused once the server has roots (section 0).
+- Pass absolute paths: relative ones resolve from the server's working folder, which may be outside the roots (section 0).
 - The document's last `save_file` path may be an SVG (e.g. a default untitled doc saved as SVG becomes
   an SVG-format doc and the next plain save writes SVG): save the master explicitly as `.vectorcraft`.
 - Open docs accumulate in the session (`file.new` adds a document): `file.close`/`document.activate {index}`;

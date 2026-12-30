@@ -30,8 +30,9 @@ takes command ids only). Always render a preview after each block. Coordinates i
   `path` required) or `file.exportForScreens {folder,formats:[{format:"svg"},{format:"png",scale:2,suffix:"@2x"}]}`; PNG sizes by `scale`.
 
 ## 3. Badge / emblem with text on a path
-Ellipse (`draw_shape`), `add_text {text:"SINCE 1994 - SMALL BATCH - ",path:<id>,mode:"onPath",size:20}`,
-inner ring via `select.set` on the ellipse + `object.path.offsetPath {offset:-24}`, centre mark, then align all to artboard; check
+Ellipse (`draw_shape`); inner ring first: `select.set` on the ellipse + `object.path.offsetPath {offset:-24}`; then
+`add_text {text:"SINCE 1994 - SMALL BATCH - ",path:<ellipse id>,mode:"onPath",size:20}` (it consumes the ellipse: its
+id is gone afterwards), centre mark, then align all to artboard; check
 orientation (`transform {reflect}` or `text.createInPath` start `at`).
 
 ## 4. Gradient background and soft shadow card
@@ -72,6 +73,6 @@ vectorcraft-cli convert logo.vectorcraft logo@2x.png --scale 2
 vectorcraft-cli convert logo.vectorcraft logo.svg --outline-text --decimals 2
 vectorcraft-cli convert logo.vectorcraft favicon-64.png --width 64 --background white
 vectorcraft-cli convert set.vectorcraft icon3.png --artboard 2
-vectorcraft-cli run --in logo.vectorcraft --cmd object.transformEach --params '{"scaleH":50,"scaleV":50}' --export small.png
+vectorcraft-cli run --in logo.vectorcraft --cmd select.all --params '{}' --cmd object.transformEach --params '{"scaleH":50,"scaleV":50}' --export small.png
 vectorcraft-cli info file.ai
 ```

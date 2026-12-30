@@ -56,7 +56,7 @@ Destructive twins: `image.adjustments.*` (also `shadowsHighlights {shadowAmount,
 `select.modify.border|smooth|expand|contract|feather {radius}`, `select.grow`, `select.similar`,
 `select.refineEdge`, `select.focusArea`, `select.saveSelection {name}`/`loadSelection`,
 `select.toWorkPath`, `select.editInQuickMaskMode`, `select.float|drop`.
-Modes: `replace|add|subtract|intersect`.
+Modes: `replace|add|subtract|intersect` (`select.brush`: `add|subtract` only).
 
 ## Layers, masks, styles
 - Create: `layer.new.layer {name,mode,opacity,fillNeutral,position,clipToPrevious}`, `layer.new.group`,
@@ -75,6 +75,9 @@ Modes: `replace|add|subtract|intersect`.
 - Frames/artboards: `layer.new.frame {x,y,width,height,shape}`, `layer.new.artboard {preset,name,x,y,width,height,background}`.
 
 ## Painting and retouching (params carry `points:[[x,y,pressure?],...]`, `size`, `hardness`, `opacity`)
+Scales differ: `paint.stroke` takes `hardness`/`opacity`/`flow` 0..1 (50 paints at 100%, no error); the retouch tools
+(`paint.remove`, `cloneStamp`, `spotHealing`, `healingBrush`, `dodge`) take `hardness` 0..100 and `opacity`/`flow` 1..100.
+
 `paint.stroke {brush,preset,size,hardness,opacity,flow,color,mode,erase,target}`, `paint.pencil`,
 `paint.spotHealing {type:contentAware|createTexture|proximityMatch}`, `paint.healingBrush {source|offset,aligned,sampleLayer}`,
 `paint.cloneStamp`, `paint.patch`, `paint.remove {strokes,closeLoops,newLayer}` (background job),

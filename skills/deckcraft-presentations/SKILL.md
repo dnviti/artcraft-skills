@@ -278,7 +278,7 @@ A picture beats a JSON diff for aesthetics; JSON beats a picture for exact numbe
   `png`/`jpeg` (`slide` index, or `all:true` which writes one file per slide named from the path stem
   plus a 1-based number, `s.png` gives `s1.png`, `s2.png`...; `scale`); `gif` (animated, one frame
   per slide: `width` px or `small|medium|large|extraLarge`, `secondsPerSlide`, `loop`, `slides`,
-  `includeHidden`); `outline`, `rtf`, `deckcraft`.
+  `includeHidden`); `outline`, `txt`, `rtf`, `deckcraft`.
 - Default deliverable is the `.deckcraft` file; add `.pptx` and/or `.pdf` next to it when the user
   needs to share it. Native-only features (some effects, fonts) may differ in PowerPoint: render the PDF
   as the reference and tell the user if the `.pptx` is expected to reflow.

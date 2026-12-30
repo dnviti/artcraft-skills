@@ -4,7 +4,7 @@ Key times below are for layers starting at 0; `add_keyframe` takes layer seconds
 Headless sessions can only touch files inside the automation roots (SKILL.md section 1).
 
 Snippets are `{command, params}` for the `batch` tool (atomic; `"$N"` = result of step N, 1-based) or
-`command_run`. Param names are from the installed docs; confirm with `command_list {filter}` if one is
+`execute_command`; `command_run` takes `{id, params}` and refuses `command`. Param names are from the installed docs; confirm with `command_list {filter}` if one is
 rejected. Preview after each block with `render_frame`. Work on a saved `.ecproj`, never touch source media.
 
 ## 1. Title card (fade + slide up, easy ease)

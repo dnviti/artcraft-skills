@@ -76,12 +76,13 @@ Tested on Linux (Fedora); binary paths may differ on other systems.
 
    - FigCraft also accepts `--headless` and separate read/write roots. Without `--headless`, the launcher's
      AI agents setting can direct it to a live window; inspect the session before editing.
-   - Without `--headless`, `mcp` in recent AniCraft, CadCraft, DeckCraft, DesignCraft, EffectCraft, PhotoCraft,
-     VectorCraft and WordCraft releases can act on the app's open window when AI access is allowed there. Add
-     `--headless` for a separate session. Not every CLI has the flag: check `<app>-cli mcp --help`.
-   - AniCraft, DesignCraft, FigCraft, PhotoCraft and WordCraft exit at start unless both a read and a write root are given
-     (window connections are the exception). EffectCraft 0.27.0 takes several
-     write roots only with `--headless`.
+   - Without `--headless`, `mcp` in recent AniCraft, CadCraft, DeckCraft, DesignCraft, EffectCraft, LightCraft,
+     PhotoCraft, TextureCraft, VectorCraft and WordCraft releases can act on the app's open window when AI access
+     is allowed there. Add `--headless` for a separate session. Not every CLI has the flag: check
+     `<app>-cli mcp --help`, or `<app>-cli --help` where that is refused (LightCraft).
+   - AniCraft, DesignCraft, FigCraft, PhotoCraft, TextureCraft and WordCraft exit at start unless both a read and
+     a write root are given (window connections are the exception). EffectCraft 0.27.0 takes several write roots
+     only with `--headless`.
    - [PhotoCraft 0.25.0](https://github.com/storytold/photocraft/blob/v0.25.0/docs/mcp.md) accepts ordered,
      repeatable **read** roots but only one **write** root. In explicit bridge mode configure roots on the
      desktop app, not the bridge client.
