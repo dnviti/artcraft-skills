@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. It is maintaine
 automatically by [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [1.2.1](https://github.com/dnviti/artcraft-skills/compare/v1.2.0...v1.2.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* correct recipes and session wording found in review ([#5](https://github.com/dnviti/artcraft-skills/issues/5)) ([71699f6](https://github.com/dnviti/artcraft-skills/commit/71699f6a7da34a4a0e101a6691afae9b6ede0960))
+
 ## [1.2.0](https://github.com/dnviti/artcraft-skills/compare/v1.1.0...v1.2.0) (2026-12-30)
 
 

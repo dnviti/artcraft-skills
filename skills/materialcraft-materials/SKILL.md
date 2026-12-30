@@ -4,7 +4,7 @@ description: "Build procedural PBR materials as node graphs in MaterialCraft (Ar
 license: MIT
 metadata:
   author: dnviti
-  version: "1.2.0" # x-release-please-version
+  version: "1.2.1" # x-release-please-version
 ---
 
 # MaterialCraft procedural materials

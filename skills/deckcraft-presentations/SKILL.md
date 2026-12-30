@@ -4,7 +4,7 @@ description: "Build and edit slide decks in DeckCraft (ArtCraft's PowerPoint-sty
 license: MIT
 metadata:
   author: dnviti
-  version: "1.2.0" # x-release-please-version
+  version: "1.2.1" # x-release-please-version
 ---
 
 # DeckCraft presentations
