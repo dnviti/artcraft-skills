@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. It is maintaine
 automatically by [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [1.2.0](https://github.com/dnviti/artcraft-skills/compare/v1.1.0...v1.2.0) (2026-12-30)
+
+
+### Features
+
+* align skills with the Dec 30 2026 ArtCraft app releases ([#3](https://github.com/dnviti/artcraft-skills/issues/3)) ([7afaa4c](https://github.com/dnviti/artcraft-skills/commit/7afaa4cf8cf66876e3799ffe068670a3a1410b07))
+
 ## [1.1.0](https://github.com/dnviti/artcraft-skills/compare/v1.0.0...v1.1.0) (2026-12-16)
 
 
