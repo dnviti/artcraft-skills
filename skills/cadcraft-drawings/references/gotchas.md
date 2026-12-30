@@ -20,7 +20,7 @@
   `open` is refused (`changed on disk ... Nothing was saved`): `saveas` another name or reopen;
   `qsave {overwrite:true}` only with the user's permission. A `.bak` is written beside the file.
 - `text` via `execute` without `height` came out 2.5 even with a fixed-height (125) text style: pass it.
-- A new drawing has empty `Layout1` and `Layout2`; `publish` without `layouts` writes them too.
+- A new drawing has empty `Layout1` and `Layout2`; `publish` without `layouts` writes them and Model too.
 - `layout.new {name}` returns `{name, viewport}`, but that default viewport keeps its size when
   `pagesetup` changes the paper (A4-sized on A3): use `viewport:false` and `mview {p1,p2}`.
   `viewport.set` without a handle or a selected viewport is an error (`no viewport given`). Switch with `layout.set {name:"A3"}` / `{name:"Model"}`. `render`,

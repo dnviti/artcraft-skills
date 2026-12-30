@@ -105,7 +105,7 @@ Control; with the `AI-MCP` flag, ArtCraft Launcher › Settings › AI agents), 
 
 ## Error messages seen (0.27.0)
 - ``unknown command `add_text` `` (in `command_batch`, or `draw_shape` in `vectorcraft-cli run`): use `text.create` / `shape.*`.
-- `automation path rejected: outside the write root|read root <root>: <path>` -> a confined session and a path outside it or a relative path. A boundary, not a bug to route around.
+- `automation path rejected: outside the write root|read root <root>: <path>` -> a confined session and a path outside it or a relative path that resolves outside it. A boundary, not a bug to route around.
 - ``invalid parameters for `<cmd>`: unknown parameter `ids`; the command takes: ...`` (`type.createOutlines`, `object.path.outlineStroke`, `object.path.offsetPath`: select first).
 - ``no swatch `x` `` (`paint.setFill {swatch}` with a name that was never created).
 - `this isn't a flat-colour logo (...): use Color mode instead` (`imageTrace.make` with `Flat Logo` on shaded art).

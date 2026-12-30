@@ -34,7 +34,8 @@ Claude Code may defer the schemas: load them with ToolSearch before calling (`se
 mcp__pdfcraft__page_render,...`; a keyword query returns at most ~40 at a time, so select by name).
 The registry commands (`command_list {filter}` -> `command_run {id, params}`, `command_batch {steps}`) map
 onto the same tools (`doc.compare` = `doc_compare`), so prefer the named tools; an unfiltered `command_list`
-is ~118 KB, always pass `filter`. Unknown params are ignored with a warning: read `warnings`.
+is ~118 KB, always pass `filter`. Named tools refuse unknown arguments
+(`-32602 ... unknown argument`); `command_run`/`command_batch` ignore them with a warning: read `warnings`.
 
 - **Only the ArtCraft launcher's aggregated server (`craft-ai-mcp`) exposed?** Then the pdfcraft tools are
   reached through `craft_list_apps {}`, `craft_find_tools {app, query}`, `craft_describe_tool {app, tool}` and

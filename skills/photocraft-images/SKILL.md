@@ -313,7 +313,7 @@ see the work until it is saved and the real app is opened on it.
 - `image.crop`, `image.imageSize`, `image.canvasSize` change the whole document; do them before layer work.
 - `doc_save` of a flat format flattens the output only (layers stay in the open doc); the warning says
   what was lost. A saved JPG is not a project file.
-- A PNG opens as "Layer 0", a JPG as "Background"; `layer.layerMask.revealSelection`/`layer.removeBackground`
+- An opaque file (JPG or PNG) opens as "Background", one with transparency as "Layer 0"; `layer.layerMask.revealSelection`/`layer.removeBackground`
   turn the Background into "Layer 0". Name layers from `doc_inspect`, not from memory.
 - `render_preview` max side is 2048 (larger is an error; `0` means full size); judge detail on crops.
 - Do not leave test docs open: `doc_close`; never delete user files.

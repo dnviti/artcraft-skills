@@ -152,6 +152,6 @@ CLI one-shot: `lightcraft-cli render IN -o OUT [--set CONTROL=VALUE] [--settings
 In 0.22.0, `lightcraft --control PORT` served a JSON-lines channel and `lightcraft-cli mcp --connect 127.0.0.1:PORT`
 (and `run --connect`) drove the live app including `ui.screenshot`, `ui.clickWidget`, `ui.pointer`. Since 0.23.0 the MCP
 finds the open window without a port or token while agents are allowed (Settings › AI Agents), and `--connect` is still
-accepted (0.24.0 `mcp --help`, documented, not run; the `--control` port route and `ui.*` probes were not re-checked).
+accepted (0.24.0 `lightcraft-cli --help`, documented, not run; the `--control` port route and `ui.*` probes were not re-checked).
 Since 0.24.0 automation cannot choose the program `photo.editExternal` starts (only the one set in Settings ▸ External
 Editing, or PhotoCraft; release notes, not run). Not how the MCP is registered by default.

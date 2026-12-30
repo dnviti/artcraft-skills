@@ -25,7 +25,9 @@ exits 2 before the handshake, and the client only shows "connection closed". Hea
 `mcp --headless --automation-read-root DIR --automation-write-root DIR`. To work in the user's open
 window instead (0.22.0 docs, not run): the user turns on File › Options › Agents › *Let AI agents use
 this window*, and both roots are the window's agent folder (default `~/Documents/ArtCraft/Agents/WordCraft`);
-other roots give a headless session. Registration is the user's setting: tell them, do not edit it.
+other roots give a headless session. With the suite's `AI-MCP` flag and the Launcher's AI agents switch on,
+calls go to the window whatever the roots: pass `--headless` to stay out of it. Registration is the user's
+setting: tell them, do not edit it.
 
 ## 0. Tools and ground rules
 

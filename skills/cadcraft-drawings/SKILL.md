@@ -12,7 +12,7 @@ metadata:
 CadCraft is an open-source 2D/3D CAD drafting app that behaves like AutoCAD: command line with
 aliases, layers, linetypes, blocks and attributes, dimension styles, hatches, tables, xrefs,
 layouts with viewports, plotting to PDF, DXF and DWG read/write. You drive it with the `cadcraft`
-MCP server (a headless drawing session) or with `cadcraft-cli` from Bash. This skill says how to
+MCP server (headless, or the open window: section 0) or with `cadcraft-cli` from Bash. This skill says how to
 plan a drawing, build it in the right order, verify it, and hand it over.
 
 - Command ids and parameters by area, plus recipes: `references/command-catalog.md`
@@ -174,7 +174,7 @@ two dimensions and a render, not a full title-blocked sheet.
   no decorative frames, fills or extra fonts. `plot {path, layout,
   paper, landscape, fit?, scale?}` / `exportpdf` writes a vector PDF (lineweights on by default). Plot
   the model directly with `layout:"Model", scale:"1:50", paper` (exercised: an A3 PDF page), or `fit:true`.
-  `plot` also takes `device`, `plotArea`/`window`, `center`, `offset`; `publish` one PDF per layout,
+  `plot` also takes `device`, `plotArea`/`window`, `center`, `offset`; `publish` one PDF for Model (if it has objects) and one per layout,
   including the empty `Layout1`/`Layout2` of a new drawing (`layouts:[...]` picks them).
 - **Quantities**: `dist {p1,p2}`, `area {points|handle}`, `measuregeom`, `list {handles}`,
   `query_entities` for counts by type/layer (bills of material: `dataextraction {blocks?, tags?,

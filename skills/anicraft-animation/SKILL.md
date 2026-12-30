@@ -11,7 +11,7 @@ metadata:
 
 AniCraft is an open-source 2D vector animation studio (early alpha). A document (`.anicraft`, JSON; it also
 opens `.fla` and `.xfl`) holds scenes, layers, keyframes, tweens and a symbol library. Every action is an
-engine command. You drive it with the `anicraft` MCP server (headless engine, no window) or `anicraft-cli`.
+engine command. You drive it with the `anicraft` MCP server (headless, or the open window: section 0) or `anicraft-cli`.
 This skill says what to build, how to check it, and how to hand it over.
 
 Facts below are anchored to **AniCraft v0.4.0**: the release notes and `docs/mcp.md` at tag `v0.4.0`, and the
@@ -39,7 +39,7 @@ Default MCP tools (v0.4.0 `tools/list`, six): `anicraft_commands {filter?}`, `an
 
 **Which document are you editing?** `anicraft-cli mcp` has two modes:
 
-- **Headless** (`mcp --headless` with both roots, or with a document or `--sample`): a document of its own, no
+- **Headless** (`mcp --headless`, or `mcp` with a document or `--sample`; always with both roots): a document of its own, no
   window. Default for this skill.
 - **The user's open window** (v0.4.0, from the docs): plain `mcp` while agents are allowed (AniCraft
   Preferences > Agents > Let AI agents use this window, or the Launcher's AI agents switch) edits the window
@@ -102,7 +102,7 @@ Scale to the request: a looping bouncing ball is one layer, one symbol and two k
 - **Classic tween** (symbol instance A to B): put the object on frame 0, `timeline.insert_keyframe {frame:N}`,
   **`timeline.goto {frame:N}`** (inserting does not move the playhead, so the edit would land on frame 0),
   change the object there (`element.set_transform {x,y,sx,sy,rotation}`), then
-  `timeline.create_tween {frame:0, easing}`. In v0.3.0 this also accepted a raw shape; convert to a symbol for
+  `timeline.create_tween {frame:0, easing}`. This also accepts a raw shape (0.4.0); convert to a symbol for
   clean scale/rotation tweens. `timeline.create_shape_tween` morphs raw shapes (hints: `tween.add_hint`).
 - **Motion tween** (per-property keys, path): `timeline.create_motion_tween {frame:0}` (a one-frame span grows
   to one second; raw art, bitmaps, groups or several objects become one symbol, type set by `kind`, reported as
